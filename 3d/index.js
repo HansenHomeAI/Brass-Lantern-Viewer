@@ -8067,7 +8067,10 @@ function CanyonDetailsPanel({ open, onClose }) {
               }
             ),
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("h1", { id: "canyon-details-heading", children: "Brass Lantern" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: "Interactive SOGS / SuperSplat viewer for the Brass Lantern compressed bundle." })
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: "Set on over 36 private acres in the foothills above Bozeman, Brass Lantern is a secluded mountain estate designed for both scale and quiet living. The property blends contemporary refinement with Montana landscape—open skies, long-range views, and direct access to surrounding wilderness." }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: "The main residence spans nearly 10,000 square feet, recently reimagined with a focus on light, proportion, and material clarity. Expansive glass, natural textures, and restrained detailing create a space that feels both grounded and elevated." }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: "Beyond the home, the estate extends into a fully equipped 10,000+ square foot shop and showroom—adaptable for collections, workspaces, or private enterprise. The grounds include a pond, greenhouse, outdoor kitchen, and heated access, forming a self-contained environment that supports year-round use." }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: "Brass Lantern is less a single residence and more a controlled landscape—private, functional, and deliberately composed." })
           ] })
         }
       )
@@ -15170,7 +15173,7 @@ function SogsMigratedViewer({
         {
           ref: iframeRef,
           src: viewerSrc,
-          title: "3d",
+          title: "Brass Lantern",
           className: "sogs-migrated-iframe",
           allow: "xr-spatial-tracking"
         },
@@ -15865,6 +15868,6 @@ function SogsMigratedViewer({
 var import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
 var mountNode = document.getElementById("root");
 if (!mountNode) {
-  throw new Error("Missing #root mount for Brass Lantern Viewer.");
+  throw new Error("Missing #root mount for Brass Lantern.");
 }
 (0, import_client.createRoot)(mountNode).render(/* @__PURE__ */ (0, import_jsx_runtime12.jsx)(SogsMigratedViewer, {}));
