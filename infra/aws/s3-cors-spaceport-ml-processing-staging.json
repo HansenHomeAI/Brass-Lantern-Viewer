@@ -1,0 +1,19 @@
+{
+  "CORSRules": [
+    {
+      "AllowedHeaders": ["*"],
+      "AllowedMethods": ["GET", "HEAD"],
+      "AllowedOrigins": ["*"],
+      "ExposeHeaders": [
+        "ETag",
+        "Content-Length",
+        "Content-Type",
+        "Accept-Ranges",
+        "Content-Range",
+        "x-amz-version-id",
+        "x-amz-server-side-encryption"
+      ],
+      "MaxAgeSeconds": 3600
+    }
+  ]
+}

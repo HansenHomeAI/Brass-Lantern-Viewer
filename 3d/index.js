@@ -7282,15 +7282,15 @@ var import_react9 = __toESM(require_react(), 1);
 // lib/sogsViewerSceneDefaults.ts
 var SOGS_DEFAULT_SCENE = {
   /** scene-v1 export 2026-03-31 */
-  position: [0.03, 0.1, 0.15],
+  position: [-0.02, 0.2, 0],
   /** Euler ° (PlayCanvas order: X, Y, Z) */
-  rotation: [81, 80, -179.2],
+  rotation: [91, 90, -179.2],
   scale: 1,
   fov: 60
 };
 /** Default scene skybox Euler ° (PlayCanvas `scene.skyboxRotation`), applied on first frame. */
 var SOGS_DEFAULT_SKYBOX_ROTATION = [90, 0, 0];
-var SOGS_DEFAULT_WORLD_AXES = true;
+var SOGS_DEFAULT_WORLD_AXES = false;
 function createDefaultScenePayload() {
   return {
     position: [...SOGS_DEFAULT_SCENE.position],
@@ -7446,8 +7446,8 @@ var CANYON_VISTA_DEFAULT_PATH_CHECKPOINTS = [
 ];
 var CANYON_VISTA_CAMERA_START_Y = 0.55;
 var CANYON_VISTA_CAMERA_WORLD_BOUNDS = {
-  yMin: -100,
-  maxRadiusFromOrigin: 100
+  yMin: -0.01,
+  maxRadiusFromOrigin: 2
 };
 
 // lib/canyon-vista/canyonVistaOverlays.ts
