@@ -11,7 +11,7 @@ npm run dev
 
 The Vite dev server serves the repo root (default port **5173**, or the next free port), and `/` redirects to `/3d/`.
 
-Developer tools in the shell (splat position/rotation helpers) are **on by default**. Add `?dev=0` to the URL to hide them.
+Developer tools in the shell (splat position/rotation helpers) are **off by default**. Add `?dev=1` to the URL to show them.
 
 ## Repo structure
 
