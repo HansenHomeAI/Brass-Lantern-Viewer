@@ -29,13 +29,7 @@ The iframe loads **`background_skybox.webp` in the same directory** as `meta.jso
 
 ### Staging bucket
 
-The bucket policy allows public **`GetObject`** on `compressed/*` (see `infra/aws/s3-bucket-policy-public-compressed-prefix.json` for the intended statement). Bundle objects use **SSE-S3 (AES256)** so browsers can read them without SigV4.
-
-**CORS** must allow your dev origin. Apply `infra/aws/s3-cors-spaceport-ml-processing-staging.json` with:
-
-`aws s3api put-bucket-cors --bucket spaceport-ml-processing-staging --cors-configuration file://infra/aws/s3-cors-spaceport-ml-processing-staging.json`
-
-That configuration uses **`AllowedOrigins: ["*"]`** for `GET`/`HEAD` so any localhost port or LAN dev URL works without a Vite proxy.
+The bucket policy allows public **`GetObject`** on `compressed/*`. Bundle objects use **SSE-S3 (AES256)** so browsers can read them without SigV4. **CORS** on the bucket allows browser `fetch` from local dev (any port) and production sites.
 
 Direct object URIs (for tools / AWS CLI):
 
