@@ -7307,7 +7307,7 @@ function getSogsDeveloperToolsEnabled() {
     if (q === "1" || q === "true") return true;
   } catch {
   }
-  return true;
+  return false;
 }
 function legacyCopyTextToClipboard(text) {
   if (typeof document === "undefined" || !document.body) {
@@ -7528,7 +7528,7 @@ var CANYON_VISTA_CAMERA_WORLD_BOUNDS = {
   yMin: -0.01,
   maxRadiusFromOrigin: 2
 };
-var DEFAULT_LOT_LINE_STYLE = { color: "#eaffdb", width: 0.004, height: 0.001, opacity: 0.72 };
+var DEFAULT_LOT_LINE_STYLE = { color: "#ffffff", width: 0.004, height: 0.001, opacity: 0.72 };
 function normalizeLotLineHex(value) {
   const raw = String(value ?? "").trim();
   const match = raw.match(/^#?([0-9a-fA-F]{6})$/);
@@ -7553,12 +7553,12 @@ function tapDotAssetUrl(pathOrUrl) {
 }
 var CANYON_VISTA_TAP_DOTS = [
   {
-    position: { x: -0.193602, y: -0.057, z: 0.341913 },
+    position: { x: -0.006, y: 0.021, z: 0.004 },
     scale: 0.225,
     icon: "camera",
     caption: "Main House",
     minDistance: 0.06,
-    maxVisibleDistance: 0.24,
+    maxVisibleDistance: 0.32,
     photos: [
       "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/01Brass%20Lanturn%20MLS%20copy.jpg",
       "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/02Brass%20Lanturn%20MLS%20copy.jpg",
@@ -7624,12 +7624,12 @@ var CANYON_VISTA_TAP_DOTS = [
     ]
   },
   {
-    position: { x: 0.455091, y: -0.057, z: 0.414509 },
+    position: { x: 0.165, y: 0.005, z: -0.03 },
     scale: 0.225,
     icon: "camera",
     caption: "Shop",
     minDistance: 0.06,
-    maxVisibleDistance: 0.24,
+    maxVisibleDistance: 0.32,
     photos: [
       "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/62Brass%20Lanturn%20MLS%20copy.jpg",
       "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/63Brass%20Lanturn%20MLS%20copy.jpg",
@@ -7728,28 +7728,64 @@ function roundLotCoord(n) {
   return Math.round(n * 1e3) / 1e3;
 }
 var DEFAULT_LOT_DOTS = [
-  { name: "KML_V1", position: { x: -0.029, y: -0.057, z: -0.491 } },
-  { name: "KML_V2", position: { x: 0.297, y: -0.057, z: -0.49 } },
-  { name: "KML_V3", position: { x: 0.294, y: -0.057, z: 0.156 } },
-  { name: "KML_V4", position: { x: 0.126, y: -0.057, z: 0.159 } },
-  { name: "KML_V5", position: { x: 0.087, y: -0.057, z: 0.361 } },
-  { name: "KML_V6", position: { x: -0.068, y: -0.057, z: 0.501 } },
-  { name: "KML_V7", position: { x: -0.137, y: -0.057, z: 0.487 } },
-  { name: "KML_V8", position: { x: -0.235, y: -0.057, z: 0.429 } },
-  { name: "KML_V9", position: { x: -0.272, y: -0.057, z: 0.426 } },
-  { name: "KML_V10", position: { x: -0.309, y: -0.057, z: 0.177 } }
+  { name: "KML_V1", position: { x: -0.127, y: -0.022, z: 0.589 } },
+  { name: "KML_V2", position: { x: -0.466, y: 0.021, z: 0.513 } },
+  { name: "KML_V3", position: { x: -0.316, y: -0.067, z: -0.217 } },
+  { name: "KML_V4", position: { x: -0.135, y: -0.093, z: -0.179 } },
+  { name: "KML_V5", position: { x: -0.045, y: -0.113, z: -0.4 } },
+  { name: "KML_V6", position: { x: 0.165, y: -0.125, z: -0.521 } },
+  { name: "KML_V7", position: { x: 0.251, y: -0.129, z: -0.485 } },
+  { name: "KML_V8", position: { x: 0.341, y: -0.134, z: -0.387 } },
+  { name: "KML_V9", position: { x: 0.382, y: -0.133, z: -0.375 } },
+  { name: "KML_V10", position: { x: 0.359, y: -0.11, z: -0.087 } },
+  { name: "KML_V11", position: { x: 0.074, y: -0.119, z: -0.508 } },
+  { name: "KML_V12", position: { x: -0.001, y: -0.117, z: -0.467 } },
+  { name: "KML_V13", position: { x: -0.224, y: -0.087, z: -0.198 } },
+  { name: "KML_V14", position: { x: -0.392, y: -0.008, z: 0.148 } },
+  { name: "KML_V15", position: { x: -0.359, y: -0.015, z: -0.009 } },
+  { name: "KML_V16", position: { x: -0.429, y: 0.023, z: 0.331 } },
+  { name: "KML_V17", position: { x: -0.317, y: -0.013, z: 0.546 } },
+  { name: "KML_V18", position: { x: -0.298, y: -0.026, z: 0.551 } },
+  { name: "KML_V19", position: { x: -0.212, y: -0.022, z: 0.57 } },
+  { name: "KML_V20", position: { x: -0.255, y: -0.034, z: 0.561 } },
+  { name: "KML_V21", position: { x: 0.116, y: -0.063, z: 0.251 } },
+  { name: "KML_V22", position: { x: 0.238, y: -0.091, z: 0.082 } },
+  { name: "KML_V23", position: { x: 0.213, y: -0.126, z: -0.511 } },
+  { name: "KML_V24", position: { x: 0.032, y: -0.118, z: -0.49 } },
+  { name: "KML_V25", position: { x: -0.026, y: -0.115, z: -0.436 } },
+  { name: "KML_V26", position: { x: -0.33, y: -0.062, z: -0.152 } },
+  { name: "KML_V27", position: { x: -0.347, y: -0.03, z: -0.067 } },
+  { name: "KML_V28", position: { x: -0.323, y: -0.063, z: -0.184 } }
 ];
 var DEFAULT_LOT_LINES = [
-  { start: "KML_V1", end: "KML_V2" },
-  { start: "KML_V2", end: "KML_V3" },
-  { start: "KML_V3", end: "KML_V4" },
+  { start: "KML_V1", end: "KML_V19" },
+  { start: "KML_V19", end: "KML_V20" },
+  { start: "KML_V20", end: "KML_V18" },
+  { start: "KML_V18", end: "KML_V17" },
+  { start: "KML_V17", end: "KML_V2" },
+  { start: "KML_V2", end: "KML_V16" },
+  { start: "KML_V16", end: "KML_V14" },
+  { start: "KML_V14", end: "KML_V15" },
+  { start: "KML_V15", end: "KML_V27" },
+  { start: "KML_V27", end: "KML_V26" },
+  { start: "KML_V26", end: "KML_V28" },
+  { start: "KML_V28", end: "KML_V3" },
+  { start: "KML_V3", end: "KML_V13" },
+  { start: "KML_V13", end: "KML_V4" },
   { start: "KML_V4", end: "KML_V5" },
-  { start: "KML_V5", end: "KML_V6" },
-  { start: "KML_V6", end: "KML_V7" },
+  { start: "KML_V5", end: "KML_V25" },
+  { start: "KML_V25", end: "KML_V12" },
+  { start: "KML_V12", end: "KML_V24" },
+  { start: "KML_V24", end: "KML_V11" },
+  { start: "KML_V11", end: "KML_V6" },
+  { start: "KML_V6", end: "KML_V23" },
+  { start: "KML_V23", end: "KML_V7" },
   { start: "KML_V7", end: "KML_V8" },
   { start: "KML_V8", end: "KML_V9" },
   { start: "KML_V9", end: "KML_V10" },
-  { start: "KML_V10", end: "KML_V1" }
+  { start: "KML_V10", end: "KML_V22" },
+  { start: "KML_V22", end: "KML_V21" },
+  { start: "KML_V21", end: "KML_V1" }
 ];
 function createDefaultLotLines() {
   return DEFAULT_LOT_LINES.map((line) => ({ ...line }));
@@ -7932,7 +7968,7 @@ var DEFAULT_INCOGNITO_KML_BOUNDARY = {
   sourceKind: "Polygon outerBoundaryIs",
   sourceArea: 0.00003354764776910128
 };
-var DEFAULT_INCOGNITO_KML_TRANSFORM = { ...DEFAULT_KML_LOT_TRANSFORM, x: -0.006, y: -0.057, z: 0.005, scale: 0.001, rotation: 0 };
+var DEFAULT_INCOGNITO_KML_TRANSFORM = { ...DEFAULT_KML_LOT_TRANSFORM, x: -0.025, y: -0.115, z: 0.028, scale: 0.00115, rotation: 193 };
 function createDefaultIncognitoLotLineBuild() {
   return buildLotFromKmlBoundary(DEFAULT_INCOGNITO_KML_BOUNDARY, DEFAULT_INCOGNITO_KML_TRANSFORM);
 }

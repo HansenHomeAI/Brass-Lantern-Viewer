@@ -9,12 +9,12 @@ if (!tapDotsOverlay.includes("__sogsProjectWorldPoint")) throw new Error("TapDot
 if (tapDotsOverlay.includes("createOverlayPerspectiveCamera") || tapDotsOverlay.includes("syncOverlayCamera")) throw new Error("TapDotsOverlay must not use the old parent-side camera approximation.");
 if (!source.includes("TAP_DOT_DEFAULT_MAX_VISIBLE_DISTANCE") || !source.includes("tapDotTargetOpacity")) throw new Error("TapDotsOverlay must include distance threshold behavior.");
 if (!source.includes("var TAP_DOT_DEFAULT_MAX_VISIBLE_DISTANCE = 0.24;")) throw new Error("Tap dot default max visible distance must stay at 0.24.");
-if ((source.match(/maxVisibleDistance: 0\.24/g) || []).length < 2) throw new Error("Bundled Brass Lantern tap dots must use explicit edited per-dot max visible distances.");
+if ((source.match(/maxVisibleDistance: 0\.32/g) || []).length < 2) throw new Error("Bundled Brass Lantern tap dots must use explicit edited per-dot max visible distances.");
 if (!source.includes("maxRadiusFromOrigin: 2")) throw new Error("Brass Lantern viewer radius cap must stay property-specific at 2.");
 for (const folderName of ["Main House","Shop"]) {
   if (!source.includes(`caption: "${folderName}"`)) throw new Error(`Expected a Brass Lantern tap dot named after folder: ${folderName}`);
 }
-for (const expectedPosition of ["position: { x: -0.193602, y: -0.057, z: 0.341913 }","position: { x: 0.455091, y: -0.057, z: 0.414509 }"]) {
+for (const expectedPosition of ["position: { x: -0.006, y: 0.021, z: 0.004 }","position: { x: 0.165, y: 0.005, z: -0.03 }"]) {
   if (!source.includes(expectedPosition)) throw new Error(`Missing edited tap dot position: ${expectedPosition}`);
 }
 if (!source.includes("9988ace7-373e-4364-ad1c-74662068cd74")) throw new Error("Expected Brass Lantern tap dots to use uploaded Brass Lantern project photo URLs.");

@@ -33,12 +33,17 @@ const { parseKmlLotBoundary, buildLotFromKmlBoundary, createDefaultLotDots, crea
   assert.equal(parsed.sourceKind, "Polygon outerBoundaryIs");
   assert.equal(JSON.stringify(DEFAULT_INCOGNITO_KML_BOUNDARY.rawPoints), JSON.stringify(parsed.rawPoints), "Bundled fallback KML boundary should match parser orientation");
   assert.equal(DEFAULT_INCOGNITO_KML_BOUNDARY.pointCount, parsed.pointCount);
-  assert.equal(JSON.stringify(DEFAULT_INCOGNITO_KML_TRANSFORM), JSON.stringify({"x":-0.006,"y":-0.057,"z":0.005,"scale":0.001,"rotation":0}));
-  assert.equal(JSON.stringify(createDefaultLotDots()), JSON.stringify([{"name":"KML_V1","position":{"x":-0.029,"y":-0.057,"z":-0.491}},{"name":"KML_V2","position":{"x":0.297,"y":-0.057,"z":-0.49}},{"name":"KML_V3","position":{"x":0.294,"y":-0.057,"z":0.156}},{"name":"KML_V4","position":{"x":0.126,"y":-0.057,"z":0.159}},{"name":"KML_V5","position":{"x":0.087,"y":-0.057,"z":0.361}},{"name":"KML_V6","position":{"x":-0.068,"y":-0.057,"z":0.501}},{"name":"KML_V7","position":{"x":-0.137,"y":-0.057,"z":0.487}},{"name":"KML_V8","position":{"x":-0.235,"y":-0.057,"z":0.429}},{"name":"KML_V9","position":{"x":-0.272,"y":-0.057,"z":0.426}},{"name":"KML_V10","position":{"x":-0.309,"y":-0.057,"z":0.177}}]), "Default lot dots should be generated from the Brass Lantern KML transform");
-  assert.equal(JSON.stringify(createDefaultLotLines()), JSON.stringify([{"start":"KML_V1","end":"KML_V2"},{"start":"KML_V2","end":"KML_V3"},{"start":"KML_V3","end":"KML_V4"},{"start":"KML_V4","end":"KML_V5"},{"start":"KML_V5","end":"KML_V6"},{"start":"KML_V6","end":"KML_V7"},{"start":"KML_V7","end":"KML_V8"},{"start":"KML_V8","end":"KML_V9"},{"start":"KML_V9","end":"KML_V10"},{"start":"KML_V10","end":"KML_V1"}]), "Default lot graph should close the Brass Lantern KML boundary");
-  const rebuilt = buildLotFromKmlBoundary(parsed, DEFAULT_INCOGNITO_KML_TRANSFORM);
-  assert.equal(JSON.stringify(rebuilt.dots), JSON.stringify(createDefaultLotDots()));
-  assert.equal(JSON.stringify(rebuilt.lines), JSON.stringify(createDefaultLotLines()));
+  assert.equal(JSON.stringify(DEFAULT_INCOGNITO_KML_TRANSFORM), JSON.stringify({"x":-0.025,"y":-0.115,"z":0.028,"scale":0.00115,"rotation":193}));
+  const defaultDots = createDefaultLotDots();
+  const defaultLines = createDefaultLotLines();
+  assert.equal(defaultDots.length, 28, "Saved Brass Lantern default should include the edited 28-vertex lot line.");
+  assert.equal(defaultLines.length, 28, "Saved Brass Lantern default should include the edited 28-segment lot graph.");
+  assert.equal(JSON.stringify(defaultDots[0]), JSON.stringify({"name":"KML_V1","position":{"x":-0.127,"y":-0.022,"z":0.589}}));
+  assert.equal(JSON.stringify(defaultDots[27]), JSON.stringify({"name":"KML_V28","position":{"x":-0.323,"y":-0.063,"z":-0.184}}));
+  assert.equal(JSON.stringify(defaultLines[0]), JSON.stringify({"start":"KML_V1","end":"KML_V19"}));
+  assert.equal(JSON.stringify(defaultLines[27]), JSON.stringify({"start":"KML_V21","end":"KML_V1"}));
+  const names = new Set(defaultDots.map((dot) => dot.name));
+  assert.ok(defaultLines.every((line) => names.has(line.start) && names.has(line.end)), "Default lot graph should only reference saved vertices.");
 }
 {
   const dots = [{ name: "KML_V1" }, { name: "KML_V2" }, { name: "KML_V3" }];
@@ -47,7 +52,7 @@ const { parseKmlLotBoundary, buildLotFromKmlBoundary, createDefaultLotDots, crea
   assert.equal(getAdjacentLotVertexName("KML_V2", -1, dots, lines), "KML_V1");
 }
 assert.match(source, /var DEFAULT_INCOGNITO_KML_URL = "assets\/brass_lantern_lot_line\.kml";/, "Default Brass Lantern KML asset path should be explicit in the app");
-assert.equal(JSON.stringify(DEFAULT_LOT_LINE_STYLE), JSON.stringify({ color: "#eaffdb", width: 0.004, height: 0.001, opacity: 0.72 }));
+assert.equal(JSON.stringify(DEFAULT_LOT_LINE_STYLE), JSON.stringify({ color: "#ffffff", width: 0.004, height: 0.001, opacity: 0.72 }));
 assert.match(source, /const \[showLotLines, setShowLotLines\] = \(0, import_react9\.useState\)\(true\);/, "Lot lines should be visible by default");
 assert.match(source, /const \[lotLineEditorOpen, setLotLineEditorOpen\] = \(0, import_react9\.useState\)\(false\);/, "Lot line editor should not open just because lot lines are visible");
 assert.match(source, /LotLinesOverlay[\s\S]*?enabled: viewerState === "ready" && showLotLines[\s\S]*?editable: lotLineEditorOpen/, "Lot line edit affordances should only show when the editor is open");

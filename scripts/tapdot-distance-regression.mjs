@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const source = readFileSync(new URL("../3d/index.js", import.meta.url), "utf8");
 const tapDotsOverlay = source.match(/function TapDotsOverlay\([\s\S]*?\n}\n\n\/\/ components\/sogs-migrated-viewer\/TapPickFeedback\.tsx/)?.[0] || "";
 assert.ok(tapDotsOverlay, "TapDotsOverlay source block should exist");
-assert.match(source, /var TAP_DOT_DEFAULT_MAX_VISIBLE_DISTANCE = 0\.24;/, "Tap dots should default to the edited max visible distance");
+assert.match(source, /var TAP_DOT_DEFAULT_MAX_VISIBLE_DISTANCE = 0\.24;/, "Tap dots should keep the conservative default max visible distance");
 assert.match(source, /var TAP_DOT_OPACITY_ANIMATION_MS = 400;/, "Tap dots should use a fixed 400ms opacity animation duration");
 assert.match(source, /function tapDotMaxVisibleDistance\(tapDot\)/, "Tap dots should resolve per-dot max visible distance");
 assert.match(source, /function tapDotTargetOpacity\(distance, minDistance, maxDistance\)/, "Tap dot distance should resolve to a binary threshold target opacity");
@@ -13,7 +13,7 @@ assert.match(tapDotsOverlay, /const maxDistance = tapDotMaxVisibleDistance\(td\)
 assert.match(tapDotsOverlay, /const targetOpacity = tapDotTargetOpacity\(distance, minDistance, maxDistance\);/, "TapDotsOverlay should use a binary distance threshold");
 assert.doesNotMatch(tapDotsOverlay, /fadeDistance/, "TapDotsOverlay should not make opacity proportional to distance inside a fade band");
 for (const caption of ["Main House","Shop"]) {
-  assert.match(source, new RegExp(`caption: "${caption}"[\\s\\S]*?maxVisibleDistance: 0\\.24`), `Brass Lantern ${caption} should have edited per-dot max visible distance`);
+  assert.match(source, new RegExp(`caption: "${caption}"[\\s\\S]*?maxVisibleDistance: 0\\.32`), `Brass Lantern ${caption} should have edited per-dot max visible distance`);
 }
 const constants = source.match(/var TAP_DOT_DEFAULT_MIN_DISTANCE[\s\S]*?var TAP_DOT_OPACITY_ANIMATION_MS = [^;]+;/)?.[0] || "";
 const maxVisibleFn = source.match(/function tapDotMaxVisibleDistance\(tapDot\) \{[\s\S]*?\n\}/)?.[0] || "";
