@@ -5,7 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "test:kml": "node scripts/kml-lot-importer-regression.mjs",
+    "test:tapdots": "node scripts/tapdot-overlay-regression.mjs",
+    "test:tapdot-editing": "node scripts/tapdot-editing-regression.mjs",
+    "test:tapdot-preload": "node scripts/tapdot-preload-regression.mjs",
+    "test:tapdot-jitter": "node scripts/tapdot-jitter-regression.mjs",
+    "test:tapdot-distance": "node scripts/tapdot-distance-regression.mjs",
+    "test:lotline-keyboard": "node scripts/lotline-keyboard-regression.mjs",
+    "test:lotline-visual": "node scripts/lotline-occlusion-visual-regression.mjs",
+    "test:tap-focus": "node scripts/tap-focus-regression.mjs"
   },
   "devDependencies": {
     "vite": "^7.1.7"

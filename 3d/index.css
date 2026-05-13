@@ -395,6 +395,11 @@
   gap: 6px;
   margin-bottom: 2px;
 }
+.animation-editor-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .animation-editor-header .lot-editor-title {
   margin-bottom: 0;
   font-size: 13px;
@@ -424,6 +429,54 @@
   margin-bottom: 4px;
   font-size: 10px;
   color: rgba(255, 255, 255, 0.7);
+}
+.lot-line-editor-panel {
+  left: 12px;
+  right: auto;
+}
+.lot-line-editor-panel--collapsed {
+  width: auto;
+  min-width: 132px;
+  max-width: min(180px, calc(100vw - 24px));
+}
+.lot-line-editor-panel--collapsed > :not(.animation-editor-header) {
+  display: none;
+}
+.lot-line-editor-panel--collapsed .animation-editor-header {
+  margin-bottom: 0;
+}
+.lot-line-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+.lot-line-style-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+.tap-dot-editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px;
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+.lot-line-color-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  gap: 6px;
+  align-items: center;
+}
+.lot-editor-field input.lot-line-color-swatch {
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  cursor: pointer;
 }
 .animation-editor-summary {
   margin: 0 0 4px;
@@ -716,12 +769,27 @@
   box-sizing: border-box;
   border-radius: 9999px;
   pointer-events: auto;
+  touch-action: none;
   cursor: pointer;
   border: none;
   background: rgba(255, 255, 255, 0.25);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  transition: none;
+  will-change: transform, opacity, filter;
+}
+.tapdot-layer--editable .tapdot-label-bubble {
+  cursor: grab;
+}
+.tapdot-layer--editable .tapdot-label-bubble:active {
+  cursor: grabbing;
+}
+.tapdot-label-bubble--selected {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.95),
+    0 0 0 5px rgba(35, 144, 255, 0.78),
+    0 2px 12px rgba(0, 0, 0, 0.25);
 }
 .tapdot-label-bubble::before {
   content: "";
@@ -869,10 +937,10 @@
   line-height: 1.5;
   letter-spacing: 0.2px;
   color: rgba(255, 255, 255, 0.9);
-  margin: 0 0 0.85em;
+  margin-bottom: 1.15em;
 }
 .details-content p:last-child {
-  margin-bottom: 0;
+  margin-bottom: 2.5rem;
 }
 .details-fullscreen-button {
   position: absolute;
@@ -1034,11 +1102,20 @@
   object-fit: contain;
   display: block;
   cursor: pointer;
-  transition: opacity 0.3s ease;
-  transform: scale(1.02);
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0);
+  backface-visibility: hidden;
+  will-change: opacity, transform, filter;
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .tapdot-popup .tapdot-photo.fade {
-  opacity: 0;
+  opacity: 0.18;
+  transform: translate3d(10px, 0, 0) scale(0.992);
+  filter: blur(3px);
 }
 .tapdot-carousel-nav {
   position: absolute;
@@ -1084,7 +1161,10 @@
 .tapdot-carousel-dots {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  row-gap: 8px;
+  max-width: 100%;
 }
 .tapdot-carousel-dot {
   width: 6px;
@@ -1131,6 +1211,9 @@
   position: relative;
   z-index: 1;
   padding: 0 28px 28px;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
 }
 .tapdot-caption {
   font-size: 17px;
@@ -1148,6 +1231,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 .tapdot-popup-content {
   position: relative;
@@ -1208,6 +1294,37 @@
   left: 0;
   pointer-events: none;
   z-index: 5;
+}
+.lot-lines-svg--editable {
+  pointer-events: none;
+}
+.lot-lines-svg line {
+  pointer-events: none;
+}
+.lot-line-segment-add {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.lot-line-segment-add circle {
+  fill: rgba(18, 18, 18, 0.58);
+  stroke: rgba(255, 255, 255, 0.88);
+  stroke-width: 2;
+}
+.lot-line-segment-add path {
+  stroke: rgba(255, 255, 255, 0.94);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.lot-line-handle {
+  fill: rgba(255, 255, 255, 0.92);
+  stroke: rgba(0, 0, 0, 0.62);
+  stroke-width: 2;
+  cursor: grab;
+  pointer-events: auto;
+}
+.lot-line-handle--selected {
+  fill: #ffef8a;
+  stroke: rgba(0, 0, 0, 0.8);
 }
 .sold-hotspot-layer {
   position: absolute;

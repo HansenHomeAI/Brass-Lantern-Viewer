@@ -7303,11 +7303,82 @@ function getSogsDeveloperToolsEnabled() {
   if (typeof window === "undefined") return false;
   try {
     const q = new URLSearchParams(window.location.search).get("dev");
-    if (q === "1" || q === "true") return true;
     if (q === "0" || q === "false") return false;
+    if (q === "1" || q === "true") return true;
   } catch {
   }
   return false;
+}
+function legacyCopyTextToClipboard(text) {
+  if (typeof document === "undefined" || !document.body) {
+    return false;
+  }
+  let eventCopied = false;
+  const onCopy = (event) => {
+    if (!event.clipboardData) return;
+    event.preventDefault();
+    event.clipboardData.setData("text/plain", text);
+    eventCopied = true;
+  };
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "absolute";
+  textarea.style.left = "-10000px";
+  textarea.style.top = "0";
+  textarea.style.width = "1px";
+  textarea.style.height = "1px";
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  textarea.setSelectionRange(0, textarea.value.length);
+  let copied = false;
+  try {
+    document.addEventListener("copy", onCopy, true);
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  } finally {
+    document.removeEventListener("copy", onCopy, true);
+  }
+  document.body.removeChild(textarea);
+  return eventCopied || copied;
+}
+async function copyTextToClipboard(text) {
+  if (await copyTextWithLocalDevBridge(text)) {
+    return;
+  }
+  if (legacyCopyTextToClipboard(text)) {
+    return;
+  }
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch (error2) {
+      throw error2;
+    }
+  }
+  throw new Error("Clipboard copy failed");
+}
+async function copyTextWithLocalDevBridge(text) {
+  if (typeof window === "undefined" || typeof fetch !== "function") {
+    return false;
+  }
+  const host = window.location.hostname;
+  if (host !== "localhost" && host !== "127.0.0.1") {
+    return false;
+  }
+  try {
+    const res = await fetch("/__meadow/clipboard", {
+      method: "POST",
+      headers: { "content-type": "text/plain;charset=utf-8" },
+      body: text
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 // lib/sogsViewerBundle.ts
@@ -7457,58 +7528,148 @@ var CANYON_VISTA_CAMERA_WORLD_BOUNDS = {
   yMin: -0.01,
   maxRadiusFromOrigin: 2
 };
+var DEFAULT_LOT_LINE_STYLE = { color: "#ffffff", width: 0.004, height: 0.001, opacity: 0.72 };
+function normalizeLotLineHex(value) {
+  const raw = String(value ?? "").trim();
+  const match = raw.match(/^#?([0-9a-fA-F]{6})$/);
+  return match ? `#${match[1].toLowerCase()}` : null;
+}
+function normalizeLotLineDimension(value, fallback = DEFAULT_LOT_LINE_STYLE.width) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(1e-3, Math.min(0.08, roundSplatThousandths(n))) : fallback;
+}
+function normalizeLotLineOpacity(value, fallback = DEFAULT_LOT_LINE_STYLE.opacity) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0.1, Math.min(1, Math.round(n * 100) / 100)) : fallback;
+}
 
 // lib/canyon-vista/canyonVistaOverlays.ts
-var CANYON_VISTA_REMOTE_BASE = "https://raw.githubusercontent.com/HansenHomeAI/Canyon-Vista/main";
-function canyonAssetUrl(relativePath) {
-  const p = relativePath.startsWith("/") ? relativePath.slice(1) : relativePath;
-  return `${CANYON_VISTA_REMOTE_BASE}/${p}`;
+function tapDotAssetUrl(pathOrUrl) {
+  const value = String(pathOrUrl || "").trim();
+  if (!value) return "";
+  if (/^(https?:|data:|blob:)/i.test(value)) return value;
+  if (value.startsWith("/")) return value;
+  return `./${value.replace(/^\.?\//, "")}`;
 }
 var CANYON_VISTA_TAP_DOTS = [
   {
-    position: { x: -0.193602, y: -0.057, z: 0.341913 },
+    position: { x: -0.006, y: 0.021, z: 0.004 },
     scale: 0.225,
     icon: "camera",
-    caption: "Playground",
+    caption: "Main House",
+    minDistance: 0.06,
+    maxVisibleDistance: 0.32,
     photos: [
-      "assets/playground/playground-01.jpg",
-      "assets/playground/playground-02.jpg",
-      "assets/playground/playground-03.jpg",
-      "assets/playground/playground-04.jpg",
-      "assets/playground/playground-05.jpg",
-      "assets/playground/playground-06.jpg"
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/01Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/02Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/03Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/04Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/05Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/06Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/07Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/08Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/09Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/10Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/11Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/12Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/13Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/14Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/15Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/16Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/17Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/18Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/19Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/20Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/21Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/22Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/23Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/24Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/25Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/26Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/27Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/28Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/29Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/30Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/31Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/32Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/33Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/34Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/35Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/36Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/37Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/38Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/39Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/40Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/41Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/42Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/43Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/44Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/45Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/46Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/47Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/48Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/49Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/50Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/51Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/52Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/53Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/54Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/55Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/56Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/57Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/58Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/59Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/60Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Main%20House/61Brass%20Lanturn%20MLS%20copy.jpg"
     ]
   },
   {
-    position: { x: 0.455091, y: -0.057, z: 0.414509 },
+    position: { x: 0.165, y: 0.005, z: -0.03 },
     scale: 0.225,
     icon: "camera",
-    caption: "Pool Area",
+    caption: "Shop",
+    minDistance: 0.06,
+    maxVisibleDistance: 0.32,
     photos: [
-      "assets/pool/pool-01.jpg",
-      "assets/pool/pool-02.jpg",
-      "assets/pool/pool-03.jpg",
-      "assets/pool/pool-04.jpg",
-      "assets/pool/pool-05.jpg",
-      "assets/pool/pool-06.jpg"
-    ]
-  },
-  {
-    position: { x: 0.091675, y: -0.057, z: -0.267314 },
-    scale: 0.225,
-    icon: "camera",
-    caption: "Courtyard Park",
-    photos: [
-      "assets/courtyard-park/courtyard-park-01.jpg",
-      "assets/courtyard-park/courtyard-park-02.jpg",
-      "assets/courtyard-park/courtyard-park-03.jpg",
-      "assets/courtyard-park/courtyard-park-04.jpg",
-      "assets/courtyard-park/courtyard-park-05.jpg",
-      "assets/courtyard-park/courtyard-park-06.jpg",
-      "assets/courtyard-park/courtyard-park-07.jpg"
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/62Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/63Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/64Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/65Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/66Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/67Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/68Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/69Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/70Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/71Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/72Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/73Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/74Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/75Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/76Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/77Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/78Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/79Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/80Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/81Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/82Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/83Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/84Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/85Brass%20Lanturn%20MLS%20copy.jpg",
+      "https://spcprt.com/spaces/media/users/d8914320-9061-70dd-72d5-0e5878ed821c/projects/9988ace7-373e-4364-ad1c-74662068cd74/photos/Shop/86Brass%20Lanturn%20MLS%20copy.jpg"
     ]
   }
 ];
+function cloneTapDots() {
+  return CANYON_VISTA_TAP_DOTS.map((dot) => ({
+    ...dot,
+    position: { ...dot.position },
+    photos: Array.isArray(dot.photos) ? [...dot.photos] : dot.photos
+  }));
+}
+function normalizeTapDotMaxVisibleDistance(value, fallback = TAP_DOT_DEFAULT_MAX_VISIBLE_DISTANCE) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0.05, Math.min(50, Math.round(n * 100) / 100)) : fallback;
+}
 var CANYON_VISTA_BORDER_DOTS = [
   { name: "Lot_V1", position: { x: 0.619899, y: -0.07236, z: 0.910146 } },
   { name: "Lot_V4", position: { x: 0.613988, y: -0.12955, z: -0.646242 } },
@@ -7560,6 +7721,260 @@ var CANYON_VISTA_BORDER_LINES = [
   { start: "Lot_V18", end: "Lot_V21" },
   { start: "Lot_V21", end: "Lot_V15" }
 ];
+var DEFAULT_INCOGNITO_KML_URL = "assets/brass_lantern_lot_line.kml";
+var DEFAULT_KML_LOT_TRANSFORM = { x: 0, y: 0, z: 0, scale: 1, rotation: 0 };
+var LOT_LINE_KEYBOARD_Y_STEP = 0.001;
+function roundLotCoord(n) {
+  return Math.round(n * 1e3) / 1e3;
+}
+var DEFAULT_LOT_DOTS = [
+  { name: "KML_V1", position: { x: -0.127, y: -0.022, z: 0.589 } },
+  { name: "KML_V2", position: { x: -0.466, y: 0.021, z: 0.513 } },
+  { name: "KML_V3", position: { x: -0.316, y: -0.067, z: -0.217 } },
+  { name: "KML_V4", position: { x: -0.135, y: -0.093, z: -0.179 } },
+  { name: "KML_V5", position: { x: -0.045, y: -0.113, z: -0.4 } },
+  { name: "KML_V6", position: { x: 0.165, y: -0.125, z: -0.521 } },
+  { name: "KML_V7", position: { x: 0.251, y: -0.129, z: -0.485 } },
+  { name: "KML_V8", position: { x: 0.341, y: -0.134, z: -0.387 } },
+  { name: "KML_V9", position: { x: 0.382, y: -0.133, z: -0.375 } },
+  { name: "KML_V10", position: { x: 0.359, y: -0.11, z: -0.087 } },
+  { name: "KML_V11", position: { x: 0.074, y: -0.119, z: -0.508 } },
+  { name: "KML_V12", position: { x: -0.001, y: -0.117, z: -0.467 } },
+  { name: "KML_V13", position: { x: -0.224, y: -0.087, z: -0.198 } },
+  { name: "KML_V14", position: { x: -0.392, y: -0.008, z: 0.148 } },
+  { name: "KML_V15", position: { x: -0.359, y: -0.015, z: -0.009 } },
+  { name: "KML_V16", position: { x: -0.429, y: 0.023, z: 0.331 } },
+  { name: "KML_V17", position: { x: -0.317, y: -0.013, z: 0.546 } },
+  { name: "KML_V18", position: { x: -0.298, y: -0.026, z: 0.551 } },
+  { name: "KML_V19", position: { x: -0.212, y: -0.022, z: 0.57 } },
+  { name: "KML_V20", position: { x: -0.255, y: -0.034, z: 0.561 } },
+  { name: "KML_V21", position: { x: 0.116, y: -0.063, z: 0.251 } },
+  { name: "KML_V22", position: { x: 0.238, y: -0.091, z: 0.082 } },
+  { name: "KML_V23", position: { x: 0.213, y: -0.126, z: -0.511 } },
+  { name: "KML_V24", position: { x: 0.032, y: -0.118, z: -0.49 } },
+  { name: "KML_V25", position: { x: -0.026, y: -0.115, z: -0.436 } },
+  { name: "KML_V26", position: { x: -0.33, y: -0.062, z: -0.152 } },
+  { name: "KML_V27", position: { x: -0.347, y: -0.03, z: -0.067 } },
+  { name: "KML_V28", position: { x: -0.323, y: -0.063, z: -0.184 } }
+];
+var DEFAULT_LOT_LINES = [
+  { start: "KML_V1", end: "KML_V19" },
+  { start: "KML_V19", end: "KML_V20" },
+  { start: "KML_V20", end: "KML_V18" },
+  { start: "KML_V18", end: "KML_V17" },
+  { start: "KML_V17", end: "KML_V2" },
+  { start: "KML_V2", end: "KML_V16" },
+  { start: "KML_V16", end: "KML_V14" },
+  { start: "KML_V14", end: "KML_V15" },
+  { start: "KML_V15", end: "KML_V27" },
+  { start: "KML_V27", end: "KML_V26" },
+  { start: "KML_V26", end: "KML_V28" },
+  { start: "KML_V28", end: "KML_V3" },
+  { start: "KML_V3", end: "KML_V13" },
+  { start: "KML_V13", end: "KML_V4" },
+  { start: "KML_V4", end: "KML_V5" },
+  { start: "KML_V5", end: "KML_V25" },
+  { start: "KML_V25", end: "KML_V12" },
+  { start: "KML_V12", end: "KML_V24" },
+  { start: "KML_V24", end: "KML_V11" },
+  { start: "KML_V11", end: "KML_V6" },
+  { start: "KML_V6", end: "KML_V23" },
+  { start: "KML_V23", end: "KML_V7" },
+  { start: "KML_V7", end: "KML_V8" },
+  { start: "KML_V8", end: "KML_V9" },
+  { start: "KML_V9", end: "KML_V10" },
+  { start: "KML_V10", end: "KML_V22" },
+  { start: "KML_V22", end: "KML_V21" },
+  { start: "KML_V21", end: "KML_V1" }
+];
+function createDefaultLotLines() {
+  return DEFAULT_LOT_LINES.map((line) => ({ ...line }));
+}
+function createDefaultLotDots() {
+  return DEFAULT_LOT_DOTS.map((dot) => ({ name: dot.name, position: { ...dot.position } }));
+}
+function createNextLotVertexName(dots) {
+  const prefix = dots.length > 0 && dots.every((d) => d.name.startsWith("KML_V")) ? "KML_V" : "Lot_V";
+  const max = dots.reduce((highest, dot) => {
+    const match = dot.name.match(/_(\d+)$/);
+    return match ? Math.max(highest, Number(match[1]) || 0) : highest;
+  }, 0);
+  let next = max + 1;
+  const names = new Set(dots.map((d) => d.name));
+  while (names.has(`${prefix}${next}`)) next++;
+  return `${prefix}${next}`;
+}
+function getAdjacentLotVertexName(currentName, direction, dots = [], lines = []) {
+  if (!dots.length) return "";
+  if (!currentName || !dots.some((dot) => dot.name === currentName)) {
+    return dots[0]?.name ?? "";
+  }
+  const forward = direction >= 0;
+  const connected = forward ? lines.find((line) => line.start === currentName)?.end : lines.find((line) => line.end === currentName)?.start;
+  if (connected && dots.some((dot) => dot.name === connected)) {
+    return connected;
+  }
+  const currentIndex = dots.findIndex((dot) => dot.name === currentName);
+  if (currentIndex < 0) return dots[0]?.name ?? "";
+  const nextIndex = (currentIndex + (forward ? 1 : -1) + dots.length) % dots.length;
+  return dots[nextIndex]?.name ?? "";
+}
+function parseKmlCoordinateText(text) {
+  const cleaned = decodeKmlText(text).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  const number = "[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?";
+  const coordPattern = new RegExp(`(${number})\\s*,\\s*(${number})(?:\\s*,\\s*(${number}))?`, "g");
+  return Array.from(cleaned.matchAll(coordPattern)).map((match) => ({
+    lon: Number(match[1]),
+    lat: Number(match[2]),
+    alt: match[3] == null ? 0 : Number(match[3])
+  })).filter((p) => Number.isFinite(p.lon) && Number.isFinite(p.lat));
+}
+function pointsNearlyEqual(a, b) {
+  return Math.abs(a.lon - b.lon) < 1e-10 && Math.abs(a.lat - b.lat) < 1e-10;
+}
+function decodeKmlText(text) {
+  return String(text || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+}
+function getKmlTagBlocks(text, localName) {
+  const pattern = new RegExp(`<((?:[\\w.-]+:)?${localName})\\b[^>]*>([\\s\\S]*?)<\\/\\1>`, "gi");
+  return Array.from(String(text || "").matchAll(pattern)).map((match) => match[2]);
+}
+function getFirstKmlTagBlock(text, localName) {
+  return getKmlTagBlocks(text, localName)[0] || "";
+}
+function cleanKmlCoordinates(coords) {
+  const clean = [];
+  for (const coord of coords) {
+    if (!Number.isFinite(coord.lon) || !Number.isFinite(coord.lat)) continue;
+    if (clean.length && pointsNearlyEqual(clean[clean.length - 1], coord)) continue;
+    clean.push(coord);
+  }
+  if (clean.length > 1 && pointsNearlyEqual(clean[0], clean[clean.length - 1])) {
+    clean.pop();
+  }
+  return clean;
+}
+function getKmlCoordinateTexts(text) {
+  return getKmlTagBlocks(text, "coordinates");
+}
+function getKmlPolygonOuterCoordinateTexts(polygonBlock) {
+  const outer = getFirstKmlTagBlock(polygonBlock, "outerBoundaryIs");
+  if (!outer) return [];
+  const ring = getFirstKmlTagBlock(outer, "LinearRing") || outer;
+  return getKmlCoordinateTexts(ring);
+}
+function getKmlLonLatArea(coords) {
+  let area = 0;
+  for (let i = 0; i < coords.length; i++) {
+    const a = coords[i];
+    const b = coords[(i + 1) % coords.length];
+    area += a.lon * b.lat - b.lon * a.lat;
+  }
+  return Math.abs(area) / 2;
+}
+function createKmlBoundaryCandidate(coords, sourceKind, sourcePriority) {
+  const clean = cleanKmlCoordinates(coords);
+  if (clean.length < 3) return null;
+  const area = getKmlLonLatArea(clean);
+  if (!Number.isFinite(area) || area <= 1e-18) return null;
+  return { coords: clean, sourceKind, sourcePriority, area };
+}
+function collectKmlBoundaryCandidates(text) {
+  const candidates = [];
+  for (const polygon of getKmlTagBlocks(text, "Polygon")) {
+    for (const coordinateText of getKmlPolygonOuterCoordinateTexts(polygon)) {
+      const candidate = createKmlBoundaryCandidate(parseKmlCoordinateText(coordinateText), "Polygon outerBoundaryIs", 2);
+      if (candidate) candidates.push(candidate);
+    }
+  }
+  if (candidates.length) return candidates;
+  for (const ring of getKmlTagBlocks(text, "LinearRing")) {
+    for (const coordinateText of getKmlCoordinateTexts(ring)) {
+      const candidate = createKmlBoundaryCandidate(parseKmlCoordinateText(coordinateText), "LinearRing", 1);
+      if (candidate) candidates.push(candidate);
+    }
+  }
+  if (candidates.length) return candidates;
+  for (const coordinateText of getKmlCoordinateTexts(text)) {
+    const candidate = createKmlBoundaryCandidate(parseKmlCoordinateText(coordinateText), "coordinates", 0);
+    if (candidate) candidates.push(candidate);
+  }
+  return candidates;
+}
+function parseKmlLotBoundary(text, fileName = "KML") {
+  if (!String(text || "").trim() || !/<(?:[\w.-]+:)?kml\b|<(?:[\w.-]+:)?Document\b|<(?:[\w.-]+:)?Placemark\b|<(?:[\w.-]+:)?coordinates\b/i.test(text)) {
+    throw new Error("Could not read this KML file.");
+  }
+  const candidates = collectKmlBoundaryCandidates(text);
+  if (!candidates.length) {
+    throw new Error("No closed lot boundary coordinates found.");
+  }
+  const winner = candidates.sort((a, b) => b.sourcePriority - a.sourcePriority || b.area - a.area || b.coords.length - a.coords.length)[0];
+  const coords = winner.coords;
+  const lons = coords.map((p) => p.lon);
+  const lats = coords.map((p) => p.lat);
+  const centerLon = (Math.min(...lons) + Math.max(...lons)) / 2;
+  const centerLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  const metersPerLon = Math.cos(centerLat * Math.PI / 180) * 111320;
+  const metersPerLat = 110540;
+  const rawPoints = coords.map((p) => ({
+    x: (p.lon - centerLon) * metersPerLon,
+    z: -(p.lat - centerLat) * metersPerLat
+  }));
+  const xs = rawPoints.map((p) => p.x);
+  const zs = rawPoints.map((p) => p.z);
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), 1e-6);
+  return {
+    fileName,
+    rawPoints,
+    autoScale: roundLotCoord(1.8 / span),
+    pointCount: rawPoints.length,
+    sourceCenter: { lon: centerLon, lat: centerLat },
+    sourceKind: winner.sourceKind,
+    sourceArea: winner.area
+  };
+}
+function buildLotFromKmlBoundary(boundary, transform) {
+  const t = { ...DEFAULT_KML_LOT_TRANSFORM, ...transform };
+  const rad = t.rotation * Math.PI / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const scale = Number.isFinite(t.scale) ? t.scale : 1;
+  const dots = boundary.rawPoints.map((p, i) => {
+    const x = (p.x * c - p.z * s) * scale + t.x;
+    const z = (p.x * s + p.z * c) * scale + t.z;
+    return { name: `KML_V${i + 1}`, position: { x: roundLotCoord(x), y: roundLotCoord(t.y), z: roundLotCoord(z) } };
+  });
+  const lines = dots.map((dot, i) => ({ start: dot.name, end: dots[(i + 1) % dots.length].name }));
+  return { dots, lines };
+}
+var DEFAULT_INCOGNITO_KML_BOUNDARY = {
+  fileName: "brass_lantern_lot_line.kml",
+  rawPoints: [
+    { x: -23.449758375999096, z: -495.584739199 },
+    { x: 303.07710465998827, z: -494.70604568500005 },
+    { x: 300.4224120919884, z: 151.13577631099997 },
+    { x: 132.2920534759949, z: 153.77185685299997 },
+    { x: 93.35660329599641, z: 355.87201725899996 },
+    { x: -62.38521968799759, z: 495.584739199 },
+    { x: -130.52225471999498, z: 482.40429227300007 },
+    { x: -228.7457906799912, z: 423.53163891699995 },
+    { x: -265.9114421039897, z: 420.8955473209999 },
+    { x: -303.07710465998827, z: 172.22448697099998 }
+  ],
+  autoScale: 0.002,
+  pointCount: 10,
+  sourceCenter: { lon: 0, lat: 0.000015898249999999736 },
+  sourceKind: "Polygon outerBoundaryIs",
+  sourceArea: 0.00003354764776910128
+};
+var DEFAULT_INCOGNITO_KML_TRANSFORM = { ...DEFAULT_KML_LOT_TRANSFORM, x: -0.025, y: -0.115, z: 0.028, scale: 0.00115, rotation: 193 };
+function createDefaultIncognitoLotLineBuild() {
+  return buildLotFromKmlBoundary(DEFAULT_INCOGNITO_KML_BOUNDARY, DEFAULT_INCOGNITO_KML_TRANSFORM);
+}
+if (typeof window !== "undefined") {
+  window.__meadowKmlLotImporter = { parseKmlLotBoundary, buildLotFromKmlBoundary };
+}
 var CANYON_VISTA_SOLD_HOTSPOTS = [
   { text: "SOLD", position: { x: 0.22, y: 0.5, z: -0.85 }, scale: 0.2, verticalOffset: 0.06 }
 ];
@@ -8082,6 +8497,82 @@ function CanyonDetailsPanel({ open, onClose }) {
 var import_react4 = __toESM(require_react(), 1);
 var import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
 var CLOSE_ICON2 = "https://raw.githubusercontent.com/HansenHomeAI/FigmaSVGButtons/main/Close2IconDefault.svg";
+var TAP_DOT_IDLE_PRELOAD_COUNT = 1;
+var TAP_DOT_OPEN_PRELOAD_AHEAD = 3;
+var TAP_DOT_RECENT_KEEP_BEHIND = 3;
+var TAP_DOT_PRELOAD_CACHE_LIMIT = 16;
+var tapDotImagePreloadCache = /* @__PURE__ */ new Map();
+function trimTapDotPreloadCache() {
+  if (tapDotImagePreloadCache.size <= TAP_DOT_PRELOAD_CACHE_LIMIT) return;
+  const entries = Array.from(tapDotImagePreloadCache.entries()).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+  for (const [url] of entries) {
+    if (tapDotImagePreloadCache.size <= TAP_DOT_PRELOAD_CACHE_LIMIT) break;
+    tapDotImagePreloadCache.delete(url);
+  }
+}
+function isTapDotImageReady(url) {
+  return !!url && tapDotImagePreloadCache.get(url)?.status === "ready";
+}
+function preloadTapDotImage(url, priority = "auto") {
+  if (!url || typeof Image === "undefined") return Promise.resolve(false);
+  const cached = tapDotImagePreloadCache.get(url);
+  if (cached) {
+    cached.lastUsed = performance.now();
+    if (priority === "high") cached.img.fetchPriority = priority;
+    return cached.promise;
+  }
+  const img = new Image();
+  img.decoding = "async";
+  img.fetchPriority = priority;
+  const record = {
+    img,
+    status: "loading",
+    promise: null,
+    lastUsed: performance.now()
+  };
+  record.promise = new Promise((resolve) => {
+    const markReady = () => {
+      const decoded = typeof img.decode === "function" ? img.decode().catch(() => void 0) : Promise.resolve();
+      decoded.then(() => {
+        record.status = "ready";
+        record.lastUsed = performance.now();
+        resolve(true);
+      });
+    };
+    img.onload = markReady;
+    img.onerror = () => {
+      record.status = "error";
+      record.lastUsed = performance.now();
+      resolve(false);
+    };
+  });
+  tapDotImagePreloadCache.set(url, record);
+  img.src = url;
+  if (img.complete && img.naturalWidth > 0) {
+    const decoded = typeof img.decode === "function" ? img.decode().catch(() => void 0) : Promise.resolve();
+    record.promise = decoded.then(() => {
+      record.status = "ready";
+      record.lastUsed = performance.now();
+      return true;
+    });
+  }
+  trimTapDotPreloadCache();
+  return record.promise;
+}
+function preloadTapDotImages(urls, startIdx = 0, count = TAP_DOT_OPEN_PRELOAD_AHEAD, priority = "auto") {
+  if (!urls.length || count <= 0) return [];
+  const jobs = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (let offset = 0; offset < count; offset++) {
+    const index = (startIdx + offset) % urls.length;
+    const wrappedIndex = (index + urls.length) % urls.length;
+    const url = urls[wrappedIndex];
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    jobs.push(preloadTapDotImage(url, priority));
+  }
+  return jobs;
+}
 function CanyonPhotoModal({ dot, onClose }) {
   const [idx, setIdx] = (0, import_react4.useState)(0);
   const [visible, setVisible] = (0, import_react4.useState)(false);
@@ -8094,7 +8585,8 @@ function CanyonPhotoModal({ dot, onClose }) {
     setSpinner(false);
     setImgFade(false);
     if (!dot) return;
-    setSpinner(true);
+    const firstUrl = Array.isArray(dot.photos) && dot.photos.length ? tapDotAssetUrl(dot.photos[0]) : "";
+    setSpinner(!isTapDotImageReady(firstUrl));
     const id = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(id);
   }, [dot]);
@@ -8106,7 +8598,13 @@ function CanyonPhotoModal({ dot, onClose }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [dot, onClose]);
-  const urls = (0, import_react4.useMemo)(() => dot ? dot.photos.map(canyonAssetUrl) : [], [dot]);
+  const urls = (0, import_react4.useMemo)(() => dot ? dot.photos.map(tapDotAssetUrl) : [], [dot]);
+  (0, import_react4.useEffect)(() => {
+    if (!dot || !urls.length) return;
+    preloadTapDotImages(urls, idx, 1, "high");
+    preloadTapDotImages(urls, idx + 1, TAP_DOT_OPEN_PRELOAD_AHEAD, "high");
+    preloadTapDotImages(urls, idx - TAP_DOT_RECENT_KEEP_BEHIND, TAP_DOT_RECENT_KEEP_BEHIND, "auto");
+  }, [dot, idx, urls]);
   const src = urls[idx] ?? urls[0];
   const multi = urls.length > 1;
   const goTo = (0, import_react4.useCallback)(
@@ -8114,9 +8612,13 @@ function CanyonPhotoModal({ dot, onClose }) {
       if (!urls.length) return;
       const i = (nextIdx % urls.length + urls.length) % urls.length;
       if (i === idx) return;
+      const nextReady = isTapDotImageReady(urls[i]);
       setIdx(i);
-      setImgFade(true);
-      setSpinner(true);
+      setSpinner(!nextReady);
+      setImgFade(!nextReady);
+      preloadTapDotImage(urls[i], "high");
+      preloadTapDotImages(urls, i + 1, TAP_DOT_OPEN_PRELOAD_AHEAD, "high");
+      preloadTapDotImages(urls, i - TAP_DOT_RECENT_KEEP_BEHIND, TAP_DOT_RECENT_KEEP_BEHIND, "auto");
     },
     [idx, urls]
   );
@@ -8169,6 +8671,9 @@ function CanyonPhotoModal({ dot, onClose }) {
                   alt: "",
                   className: `tapdot-photo ${imgFade ? "fade" : ""}`,
                   draggable: false,
+                  decoding: "async",
+                  loading: "eager",
+                  fetchPriority: "high",
                   onLoad: onImgLoad,
                   onError: onImgError,
                   onClick: (e) => {
@@ -14157,65 +14662,172 @@ function projectWorldToScreen(world, cam, width, height) {
   const visible = Math.abs(v.x) <= 1.1 && Math.abs(v.y) <= 1.1 && v.z > -1 && v.z < 1;
   return { x, y, visible };
 }
-
+function screenToWorldOnY(screenX, screenY, planeY, cam, width, height) {
+  if (width <= 0 || height <= 0) return null;
+  const ndcX = screenX / width * 2 - 1;
+  const ndcY = -(screenY / height) * 2 + 1;
+  const near = new Vector3(ndcX, ndcY, -1).unproject(cam);
+  const far = new Vector3(ndcX, ndcY, 1).unproject(cam);
+  const dir = far.sub(near);
+  if (Math.abs(dir.y) < 1e-6) return null;
+  const t = (planeY - near.y) / dir.y;
+  if (!Number.isFinite(t)) return null;
+  return near.add(dir.multiplyScalar(t));
+}
+function screenToWorldOnPlane(screenX, screenY, pointOnPlane, planeNormal, cam, width, height) {
+  if (width <= 0 || height <= 0) return null;
+  const ndcX = screenX / width * 2 - 1;
+  const ndcY = -(screenY / height) * 2 + 1;
+  const near = new Vector3(ndcX, ndcY, -1).unproject(cam);
+  const far = new Vector3(ndcX, ndcY, 1).unproject(cam);
+  const dir = far.sub(near);
+  const denom = planeNormal.dot(dir);
+  if (Math.abs(denom) < 1e-6) return null;
+  const t = planeNormal.dot(new Vector3(pointOnPlane.x, pointOnPlane.y, pointOnPlane.z).sub(near)) / denom;
+  if (!Number.isFinite(t)) return null;
+  return near.add(dir.multiplyScalar(t));
+}
 // components/sogs-migrated-viewer/LotLinesOverlay.tsx
 var import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
-function LotLinesOverlay({ enabled, poseRef, containerRef }) {
-  const cameraRef = (0, import_react5.useRef)(createOverlayPerspectiveCamera());
-  const [pack, setPack] = (0, import_react5.useState)({ w: 0, h: 0, lines: [] });
+var LOT_LINE_MERGE_SCREEN_DISTANCE = 18;
+function LotLinesOverlay({ enabled, iframeRef, containerRef, borderDots = CANYON_VISTA_BORDER_DOTS, borderLines = [], editable = false, selectedPointName = "", onPointMove, onPointSelect, onPointMerge, onSegmentAdd }) {
+  const dragPointRef = (0, import_react5.useRef)(null);
+  const [pack, setPack] = (0, import_react5.useState)({ w: 0, h: 0, points: [], segments: [] });
   (0, import_react5.useEffect)(() => {
-    if (!enabled) {
-      setPack({ w: 0, h: 0, lines: [] });
+    if (!enabled || !editable) {
+      setPack({ w: 0, h: 0, points: [], segments: [] });
       return;
     }
     let raf = 0;
     const tick = () => {
       const el = containerRef.current;
-      const pose = poseRef.current;
-      if (el && pose) {
+      const projectLotLinePoint = iframeRef.current?.contentWindow?.__sogsProjectLotLinePoint;
+      if (el && typeof projectLotLinePoint === "function") {
         const w = el.clientWidth;
         const h = el.clientHeight;
-        const cam = cameraRef.current;
-        syncOverlayCamera(cam, pose, w, h);
-        const lines = [];
-        for (const seg of CANYON_VISTA_BORDER_LINES) {
-          const a = CANYON_BORDER_BY_NAME.get(seg.start);
-          const b = CANYON_BORDER_BY_NAME.get(seg.end);
-          if (!a || !b) continue;
-          const pa = projectWorldToScreen(a.position, cam, w, h);
-          const pb = projectWorldToScreen(b.position, cam, w, h);
-          lines.push({
-            x1: pa.x,
-            y1: pa.y,
-            x2: pb.x,
-            y2: pb.y,
-            visible: pa.visible && pb.visible
+        const points = borderDots.map((dot) => {
+          const p = projectLotLinePoint(dot.position);
+          const x = Number(p?.x) || 0;
+          const y = Number(p?.y) || 0;
+          return { name: dot.name, x, y, visible: p?.visible === true && x >= 0 && x <= w && y >= 0 && y <= h };
+        });
+        const byName = new Map(borderDots.map((dot) => [dot.name, dot]));
+        const segments = borderLines.map((line) => {
+          const a = byName.get(line.start);
+          const b = byName.get(line.end);
+          if (!a || !b) return null;
+          const p = projectLotLinePoint({
+            x: (a.position.x + b.position.x) / 2,
+            y: (a.position.y + b.position.y) / 2,
+            z: (a.position.z + b.position.z) / 2
           });
-        }
-        setPack({ w, h, lines });
+          const x = Number(p?.x) || 0;
+          const y = Number(p?.y) || 0;
+          return { start: line.start, end: line.end, x, y, visible: p?.visible === true && x >= 0 && x <= w && y >= 0 && y <= h };
+        }).filter(Boolean);
+        setPack({ w, h, points, segments });
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [enabled, poseRef, containerRef]);
-  if (!enabled || pack.w <= 0 || pack.h <= 0) {
+  }, [enabled, editable, iframeRef, containerRef, borderDots, borderLines]);
+  if (!enabled || !editable || pack.w <= 0 || pack.h <= 0) {
     return null;
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("svg", { className: "lot-lines-svg", width: pack.w, height: pack.h, viewBox: `0 0 ${pack.w} ${pack.h}`, "aria-hidden": true, children: pack.lines.map(
-    (ln, i) => ln.visible ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
-      "line",
-      {
-        x1: ln.x1,
-        y1: ln.y1,
-        x2: ln.x2,
-        y2: ln.y2,
-        stroke: "rgba(255,255,255,0.55)",
-        strokeWidth: 1.5
+  const moveDraggedPoint = (event) => {
+    const name = dragPointRef.current;
+    if (!editable || !name || !onPointMove) return;
+    const dot = borderDots.find((d) => d.name === name);
+    const el = event.currentTarget;
+    const screenToLotLinePoint = iframeRef.current?.contentWindow?.__sogsScreenToLotLinePoint;
+    if (!dot || !el || typeof screenToLotLinePoint !== "function") return;
+    const r = el.getBoundingClientRect();
+    const world = screenToLotLinePoint(event.clientX - r.left, event.clientY - r.top, dot.position.y);
+    if (!world) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onPointMove(name, { x: roundSplatThousandths(world.x), y: dot.position.y, z: roundSplatThousandths(world.z) });
+  };
+  const finishDraggedPoint = (event) => {
+    const name = dragPointRef.current;
+    dragPointRef.current = null;
+    if (!name || !onPointMerge) return;
+    const r = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - r.left;
+    const y = event.clientY - r.top;
+    let nearest = null;
+    for (const pt of pack.points) {
+      if (!pt.visible || pt.name === name) continue;
+      const dist = Math.hypot(pt.x - x, pt.y - y);
+      if (dist <= LOT_LINE_MERGE_SCREEN_DISTANCE && (!nearest || dist < nearest.dist)) {
+        nearest = { name: pt.name, dist };
+      }
+    }
+    if (nearest) {
+      event.preventDefault();
+      event.stopPropagation();
+      onPointMerge(name, nearest.name);
+    }
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+    "svg",
+    {
+      className: `lot-lines-svg ${editable ? "lot-lines-svg--editable" : ""}`,
+      width: pack.w,
+      height: pack.h,
+      viewBox: `0 0 ${pack.w} ${pack.h}`,
+      "aria-hidden": !editable,
+      onPointerMove: moveDraggedPoint,
+      onPointerUp: finishDraggedPoint,
+      onPointerLeave: () => {
+        dragPointRef.current = null;
       },
-      i
-    ) : null
-  ) });
+      children: [
+        pack.segments.map(
+          (seg) => seg.visible ? /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+            "g",
+            {
+              className: "lot-line-segment-add",
+              "data-start": seg.start,
+              "data-end": seg.end,
+              transform: `translate(${seg.x} ${seg.y})`,
+              onPointerDown: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onSegmentAdd?.(seg.start, seg.end);
+              },
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("circle", { r: "8" }),
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M-3 0h6M0-3v6" })
+              ]
+            },
+            `${seg.start}:${seg.end}`
+          ) : null
+        ),
+        pack.points.map(
+          (pt) => pt.visible ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+            "circle",
+            {
+              cx: pt.x,
+              cy: pt.y,
+              r: pt.name === selectedPointName ? 9 : 7,
+              "data-name": pt.name,
+              className: `lot-line-handle ${pt.name === selectedPointName ? "lot-line-handle--selected" : ""}`,
+              onPointerDown: (event) => {
+                dragPointRef.current = pt.name;
+                event.currentTarget.setPointerCapture?.(event.pointerId);
+                event.preventDefault();
+                event.stopPropagation();
+                onPointSelect?.(pt.name);
+              }
+            },
+            pt.name
+          ) : null
+        )
+      ]
+    }
+  );
 }
 
 // components/sogs-migrated-viewer/SoldOverlays.tsx
@@ -14278,70 +14890,199 @@ function SoldOverlays({ enabled, hotspots, poseRef, containerRef }) {
 var import_react7 = __toESM(require_react(), 1);
 var import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
 var TAPDOT_CAMERA_ICON = "https://raw.githubusercontent.com/HansenHomeAI/WhiteCameraIcon/main/3TestIcons-9.png";
-function TapDotsOverlay({ enabled, tapDots, poseRef, containerRef, onOpenPhotos }) {
-  const cameraRef = (0, import_react7.useRef)(createOverlayPerspectiveCamera());
-  const [projected, setProjected] = (0, import_react7.useState)([]);
+var TAP_DOT_DEFAULT_MIN_DISTANCE = 0.04;
+var TAP_DOT_DEFAULT_MAX_VISIBLE_DISTANCE = 0.24;
+var TAP_DOT_OPACITY_ANIMATION_MS = 400;
+var TAP_DOT_KEYBOARD_Y_STEP = 0.005;
+function tapDotTargetOpacity(distance, minDistance, maxDistance) {
+  if (!Number.isFinite(distance)) return 0;
+  if (distance < minDistance || distance > maxDistance) return 0;
+  return 1;
+}
+function tapDotMaxVisibleDistance(tapDot) {
+  const explicit = Number(tapDot?.maxVisibleDistance);
+  if (Number.isFinite(explicit) && explicit > 0) return explicit;
+  const legacy = Number(tapDot?.maxDistance);
+  if (Number.isFinite(legacy) && legacy > 0) return legacy;
+  return TAP_DOT_DEFAULT_MAX_VISIBLE_DISTANCE;
+}
+function tapDotAnimatedOpacity(current, target, deltaMs) {
+  const from = Number.isFinite(current) ? Math.max(0, Math.min(1, current)) : target;
+  const to = Number.isFinite(target) ? Math.max(0, Math.min(1, target)) : 0;
+  const step = Math.max(0, Number(deltaMs) || 0) / TAP_DOT_OPACITY_ANIMATION_MS;
+  if (Math.abs(to - from) <= step) return to;
+  return from + Math.sign(to - from) * step;
+}
+function tapDotBlurForOpacity(opacity) {
+  const o = Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 0;
+  return Math.round((1 - o) * 6 * 100) / 100;
+}
+function tapDotScreenCoord(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+function TapDotsOverlay({ enabled, tapDots, iframeRef, containerRef, onOpenPhotos, editable = false, selectedCaption = "", onPointMove, onPointSelect }) {
+  const buttonRefs = (0, import_react7.useRef)([]);
+  const opacityRefs = (0, import_react7.useRef)([]);
+  const lastTickRef = (0, import_react7.useRef)(null);
+  const tapDotDragRef = (0, import_react7.useRef)(null);
+  const suppressClickRef = (0, import_react7.useRef)(false);
+  (0, import_react7.useEffect)(() => {
+    if (!enabled) return;
+    const schedule = window.requestIdleCallback ?? ((cb) => window.setTimeout(cb, 250));
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
+    const id = schedule(() => {
+      for (const dot of tapDots) {
+        const urls = Array.isArray(dot.photos) ? dot.photos.map(tapDotAssetUrl) : [];
+        preloadTapDotImages(urls, 0, TAP_DOT_IDLE_PRELOAD_COUNT, "auto");
+      }
+    });
+    return () => cancel(id);
+  }, [enabled, tapDots]);
   (0, import_react7.useEffect)(() => {
     if (!enabled) {
-      setProjected([]);
+      opacityRefs.current = [];
+      lastTickRef.current = null;
+      for (const button of buttonRefs.current) {
+        if (button) {
+          button.style.display = "none";
+        }
+      }
       return;
     }
     let raf = 0;
-    const tick = () => {
+    const tick = (now) => {
+      const previousTick = lastTickRef.current;
+      const deltaMs = previousTick == null ? 16.7 : Math.min(80, Math.max(0, now - previousTick));
+      lastTickRef.current = now;
       const el = containerRef.current;
-      const pose = poseRef.current;
-      if (el && pose) {
+      const projectWorldPoint = iframeRef.current?.contentWindow?.__sogsProjectWorldPoint;
+      if (el && typeof projectWorldPoint === "function") {
         const w = el.clientWidth;
         const h = el.clientHeight;
-        const cam = cameraRef.current;
-        syncOverlayCamera(cam, pose, w, h);
-        const next = tapDots.map((td) => {
-          const p = projectWorldToScreen(td.position, cam, w, h);
-          return { ...p, caption: td.caption, dot: td };
+        tapDots.forEach((td, i) => {
+          const button = buttonRefs.current[i];
+          if (!button) return;
+          const p = projectWorldPoint(td.position);
+          const x = Number(p?.x) || 0;
+          const y = Number(p?.y) || 0;
+          const distance = Number(p?.distance);
+          const minDistance = Number.isFinite(td.minDistance) ? td.minDistance : TAP_DOT_DEFAULT_MIN_DISTANCE;
+          const maxDistance = tapDotMaxVisibleDistance(td);
+          const targetOpacity = tapDotTargetOpacity(distance, minDistance, maxDistance);
+          const previousOpacity = opacityRefs.current[i] ?? 0;
+          const animatedOpacity = tapDotAnimatedOpacity(previousOpacity, targetOpacity, deltaMs);
+          opacityRefs.current[i] = animatedOpacity;
+          const visible = p?.visible === true && animatedOpacity > 0.02 && x >= 0 && x <= w && y >= 0 && y <= h;
+          button.style.transform = `translate3d(${tapDotScreenCoord(x)}px, ${tapDotScreenCoord(y)}px, 0) translate(-50%, -100%)`;
+          button.style.opacity = String(animatedOpacity);
+          button.style.filter = `blur(${tapDotBlurForOpacity(animatedOpacity)}px)`;
+          button.style.display = visible ? "inline-flex" : "none";
+          button.setAttribute("aria-hidden", visible ? "false" : "true");
         });
-        setProjected(next);
+      } else {
+        for (const button of buttonRefs.current) {
+          if (button) {
+            button.style.display = "none";
+          }
+        }
+        opacityRefs.current = [];
+        lastTickRef.current = null;
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [enabled, tapDots, poseRef, containerRef]);
+  }, [enabled, tapDots, iframeRef, containerRef]);
   if (!enabled) {
     return null;
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tapdot-layer", "aria-hidden": !projected.length, children: projected.map((d, i) => {
-    if (!d.visible) {
-      return null;
+  const moveDraggedTapDot = (event) => {
+    const active = tapDotDragRef.current;
+    if (!editable || !active || !onPointMove) return;
+    const dot = tapDots.find((d) => d.caption === active.caption);
+    const el = event.currentTarget;
+    const screenToLotLinePoint = iframeRef.current?.contentWindow?.__sogsScreenToLotLinePoint;
+    if (!dot || !el || typeof screenToLotLinePoint !== "function") return;
+    const r = el.getBoundingClientRect();
+    const dx = event.clientX - active.startX;
+    const dy = event.clientY - active.startY;
+    if (Math.hypot(dx, dy) > 3) {
+      active.moved = true;
+      suppressClickRef.current = true;
     }
-    const dot = d.dot;
+    const world = screenToLotLinePoint(event.clientX - r.left, event.clientY - r.top, dot.position.y);
+    if (!world) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onPointMove(dot.caption, {
+      x: roundSplatThousandths(world.x),
+      y: dot.position.y,
+      z: roundSplatThousandths(world.z)
+    });
+  };
+  const finishDraggedTapDot = (event) => {
+    if (!tapDotDragRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    tapDotDragRef.current = null;
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: `tapdot-layer ${editable ? "tapdot-layer--editable" : ""}`, "aria-hidden": false, onPointerMove: moveDraggedTapDot, onPointerUp: finishDraggedTapDot, onPointerCancel: finishDraggedTapDot, onPointerLeave: () => {
+    tapDotDragRef.current = null;
+  }, children: tapDots.map((dot, i) => {
     const isCamera = dot.icon === "camera";
     const iconOnly = dot.icon === "info" && (!dot.photos || dot.photos.length === 0);
     const bubbleClass = [
       "tapdot-label-bubble",
       isCamera ? "has-camera" : "",
-      iconOnly ? "icon-only" : ""
+      iconOnly ? "icon-only" : "",
+      editable && selectedCaption === dot.caption ? "tapdot-label-bubble--selected" : ""
     ].filter(Boolean).join(" ");
     return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
       "button",
       {
+        ref: (node) => {
+          buttonRefs.current[i] = node;
+        },
         type: "button",
         className: bubbleClass,
         style: {
-          left: d.x,
-          top: d.y,
-          opacity: 1
+          left: 0,
+          top: 0,
+          transform: "translate3d(0, 0, 0) translate(-50%, -100%)",
+          opacity: 0,
+          display: "none"
         },
-        onClick: () => onOpenPhotos(d.dot),
-        "aria-label": d.caption,
+        onPointerDown: (event) => {
+          if (!editable) return;
+          tapDotDragRef.current = { caption: dot.caption, startX: event.clientX, startY: event.clientY, moved: false };
+          suppressClickRef.current = false;
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+          event.preventDefault();
+          event.stopPropagation();
+          onPointSelect?.(dot.caption);
+        },
+        onClick: (event) => {
+          if (editable) {
+            event.preventDefault();
+            event.stopPropagation();
+            suppressClickRef.current = false;
+            onPointSelect?.(dot.caption);
+            return;
+          }
+          onOpenPhotos(dot);
+        },
+        "aria-label": dot.caption,
+        "aria-pressed": editable ? selectedCaption === dot.caption : void 0,
         children: [
           isCamera ? (
             // eslint-disable-next-line @next/next/no-img-element
             /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { className: "tapdot-camera-icon", src: TAPDOT_CAMERA_ICON, alt: "", draggable: false })
           ) : null,
-          !iconOnly ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tapdot-label-text", children: d.caption }) : null
+          !iconOnly ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tapdot-label-text", children: dot.caption }) : null
         ]
       },
-      `${d.caption}-${i}`
+      `${dot.caption}-${i}`
     );
   }) });
 }
@@ -14568,11 +15309,25 @@ function SogsMigratedViewer({
   const [iframeKey, setIframeKey] = (0, import_react9.useState)(0);
   const [viewerState, setViewerState] = (0, import_react9.useState)("idle");
   const [bootMode, setBootMode] = (0, import_react9.useState)("default");
+  const [developerToolsEnabled] = (0, import_react9.useState)(getSogsDeveloperToolsEnabled);
   const [pathPlaying, setPathPlaying] = (0, import_react9.useState)(false);
   const [autoRotate, setAutoRotate] = (0, import_react9.useState)(CANYON_VISTA_ORBIT.autoRotateDefault);
-  const [showTapDots, setShowTapDots] = (0, import_react9.useState)(false);
-  const [showLotLines, setShowLotLines] = (0, import_react9.useState)(false);
+  const [showTapDots, setShowTapDots] = (0, import_react9.useState)(true);
+  const [tapDotEditorOpen, setTapDotEditorOpen] = (0, import_react9.useState)(false);
+  const [tapDots, setTapDots] = (0, import_react9.useState)(() => cloneTapDots());
+  const [selectedTapDotCaption, setSelectedTapDotCaption] = (0, import_react9.useState)(() => CANYON_VISTA_TAP_DOTS[0]?.caption ?? "");
+  const [showLotLines, setShowLotLines] = (0, import_react9.useState)(true);
+  const [lotLineEditorOpen, setLotLineEditorOpen] = (0, import_react9.useState)(false);
+  const [lotLineEditorCollapsed, setLotLineEditorCollapsed] = (0, import_react9.useState)(false);
   const [showSoldLabels, setShowSoldLabels] = (0, import_react9.useState)(false);
+  const [lotDots, setLotDots] = (0, import_react9.useState)(() => createDefaultLotDots());
+  const [lotLines, setLotLines] = (0, import_react9.useState)(() => createDefaultLotLines());
+  const [lotLineStyle, setLotLineStyle] = (0, import_react9.useState)(DEFAULT_LOT_LINE_STYLE);
+  const [lotLineColorText, setLotLineColorText] = (0, import_react9.useState)(DEFAULT_LOT_LINE_STYLE.color);
+  const [kmlBoundary, setKmlBoundary] = (0, import_react9.useState)(null);
+  const [kmlTransform, setKmlTransform] = (0, import_react9.useState)(DEFAULT_KML_LOT_TRANSFORM);
+  const [kmlStatus, setKmlStatus] = (0, import_react9.useState)(`Loaded ${DEFAULT_LOT_DOTS.length} saved Brass Lantern vertices.`);
+  const [selectedLotPointName, setSelectedLotPointName] = (0, import_react9.useState)(() => createDefaultLotDots()[0]?.name ?? "");
   const [pathVersion, setPathVersion] = (0, import_react9.useState)(0);
   const [photoDot, setPhotoDot] = (0, import_react9.useState)(null);
   const [pathPanelOpen, setPathPanelOpen] = (0, import_react9.useState)(false);
@@ -14595,17 +15350,225 @@ function SogsMigratedViewer({
       roundSplatThousandths(d.scale)
     );
   });
+  const [lotCopyFeedback, setLotCopyFeedback] = (0, import_react9.useState)(null);
+  const [tapDotCopyFeedback, setTapDotCopyFeedback] = (0, import_react9.useState)(null);
   const [splatCopyFeedback, setSplatCopyFeedback] = (0, import_react9.useState)(null);
   const [skyboxRotation, setSkyboxRotation] = (0, import_react9.useState)([...SOGS_DEFAULT_SKYBOX_ROTATION]);
   const [skyboxRotStr, setSkyboxRotStr] = (0, import_react9.useState)(() => formatSkyboxRotStrFromNums([...SOGS_DEFAULT_SKYBOX_ROTATION]));
   const [showWorldAxes, setShowWorldAxes] = (0, import_react9.useState)(SOGS_DEFAULT_WORLD_AXES);
   const [cameraYMin, setCameraYMin] = (0, import_react9.useState)(CANYON_VISTA_CAMERA_WORLD_BOUNDS.yMin);
   const [cameraMaxRadius, setCameraMaxRadius] = (0, import_react9.useState)(CANYON_VISTA_CAMERA_WORLD_BOUNDS.maxRadiusFromOrigin);
+  const userImportedKmlRef = (0, import_react9.useRef)(false);
   const cameraBoundsRef = (0, import_react9.useRef)({
     yMin: CANYON_VISTA_CAMERA_WORLD_BOUNDS.yMin,
     maxR: CANYON_VISTA_CAMERA_WORLD_BOUNDS.maxRadiusFromOrigin
   });
   const showWorldAxesRef = (0, import_react9.useRef)(SOGS_DEFAULT_WORLD_AXES);
+  const selectedLotDot = (0, import_react9.useMemo)(() => lotDots.find((d) => d.name === selectedLotPointName) ?? lotDots[0] ?? null, [lotDots, selectedLotPointName]);
+  const selectedTapDot = (0, import_react9.useMemo)(() => tapDots.find((d) => d.caption === selectedTapDotCaption) ?? tapDots[0] ?? null, [tapDots, selectedTapDotCaption]);
+  const toggleDisabled = viewerState !== "ready";
+  const updateTapDotPosition = (0, import_react9.useCallback)((caption, position) => {
+    setSelectedTapDotCaption(caption);
+    setTapDots((dots) => dots.map((d) => d.caption === caption ? { ...d, position: { x: roundSplatThousandths(position.x), y: roundSplatThousandths(position.y), z: roundSplatThousandths(position.z) } } : d));
+  }, []);
+  const updateTapDotCaption = (0, import_react9.useCallback)((caption, nextCaption) => {
+    const normalized = String(nextCaption ?? "").replace(/\s+/g, " ").trimStart();
+    setTapDots((dots) => dots.map((d) => d.caption === caption ? { ...d, caption: normalized } : d));
+    setSelectedTapDotCaption(normalized);
+  }, []);
+  const updateAllTapDotMaxVisibleDistance = (0, import_react9.useCallback)((value) => {
+    const maxVisibleDistance = normalizeTapDotMaxVisibleDistance(value);
+    setTapDots((dots) => dots.map((d) => ({ ...d, maxVisibleDistance })));
+  }, []);
+  const updateLotDotPosition = (0, import_react9.useCallback)((name, position) => {
+    setSelectedLotPointName(name);
+    setLotDots((dots) => dots.map((d) => d.name === name ? { ...d, position: { x: roundSplatThousandths(position.x), y: roundSplatThousandths(position.y), z: roundSplatThousandths(position.z) } } : d));
+  }, []);
+  (0, import_react9.useEffect)(() => {
+    if (!developerToolsEnabled || !tapDotEditorOpen || !showTapDots || toggleDisabled) return;
+    const onTapDotKeyDown = (event) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target?.closest?.("input, textarea, [contenteditable=true]")) return;
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      if (!selectedTapDot) return;
+      event.preventDefault();
+      const direction = event.key === "ArrowUp" ? 1 : -1;
+      updateTapDotPosition(selectedTapDot.caption, {
+        ...selectedTapDot.position,
+        y: roundSplatThousandths(selectedTapDot.position.y + direction * TAP_DOT_KEYBOARD_Y_STEP)
+      });
+    };
+    window.addEventListener("keydown", onTapDotKeyDown);
+    return () => window.removeEventListener("keydown", onTapDotKeyDown);
+  }, [developerToolsEnabled, tapDotEditorOpen, showTapDots, toggleDisabled, selectedTapDot, updateTapDotPosition]);
+  const handleLotLineKeyboardKey = (0, import_react9.useCallback)((key) => {
+    if (!lotLineEditorOpen || !showLotLines || toggleDisabled) return false;
+    if (key === "ArrowUp" || key === "ArrowDown") {
+      if (!selectedLotDot) return false;
+      const direction = key === "ArrowUp" ? 1 : -1;
+      updateLotDotPosition(selectedLotDot.name, {
+        ...selectedLotDot.position,
+        y: roundSplatThousandths(selectedLotDot.position.y + direction * LOT_LINE_KEYBOARD_Y_STEP)
+      });
+      return true;
+    }
+    if (key === "ArrowRight") {
+      const next = getAdjacentLotVertexName(selectedLotPointName, 1, lotDots, lotLines);
+      if (next) {
+        setSelectedLotPointName(next);
+        return true;
+      }
+      return false;
+    }
+    if (key === "ArrowLeft") {
+      const next = getAdjacentLotVertexName(selectedLotPointName, -1, lotDots, lotLines);
+      if (next) {
+        setSelectedLotPointName(next);
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }, [lotLineEditorOpen, showLotLines, toggleDisabled, selectedLotDot, selectedLotPointName, lotDots, lotLines, updateLotDotPosition]);
+  (0, import_react9.useEffect)(() => {
+    const onLotLineKeyDown = (event) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target?.closest?.("input, textarea, [contenteditable=true]")) return;
+      if (handleLotLineKeyboardKey(event.key)) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onLotLineKeyDown);
+    return () => window.removeEventListener("keydown", onLotLineKeyDown);
+  }, [handleLotLineKeyboardKey]);
+  const resetLotDots = (0, import_react9.useCallback)(() => {
+    setKmlBoundary(null);
+    setKmlTransform(DEFAULT_KML_LOT_TRANSFORM);
+    setKmlStatus(`Loaded ${DEFAULT_LOT_DOTS.length} saved Brass Lantern vertices.`);
+    setLotDots(createDefaultLotDots());
+    setLotLines(createDefaultLotLines());
+    setSelectedLotPointName(createDefaultLotDots()[0]?.name ?? "");
+  }, []);
+  const importLotLinesKml = (0, import_react9.useCallback)(async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    userImportedKmlRef.current = true;
+    try {
+      const boundary = parseKmlLotBoundary(await file.text(), file.name);
+      const transform = { ...DEFAULT_KML_LOT_TRANSFORM, scale: boundary.autoScale };
+      const built = buildLotFromKmlBoundary(boundary, transform);
+      setKmlBoundary(boundary);
+      setKmlTransform(transform);
+      setLotDots(built.dots);
+      setLotLines(built.lines);
+      setSelectedLotPointName(built.dots[0]?.name ?? "");
+      setShowLotLines(true);
+      setKmlStatus(`Loaded ${boundary.pointCount} KML vertices around origin.`);
+    } catch (err) {
+      setKmlStatus(err instanceof Error ? err.message : "Could not import this KML file.");
+    } finally {
+      event.target.value = "";
+    }
+  }, []);
+  const updateKmlTransform = (0, import_react9.useCallback)((patch) => {
+    setKmlTransform((current) => ({ ...current, ...patch }));
+  }, []);
+  const detachKmlTransformForManualEdit = (0, import_react9.useCallback)(() => {
+    setKmlBoundary(null);
+    setKmlStatus((status) => status ? `${status} Converted to editable vertices.` : "Converted to editable vertices.");
+  }, []);
+  const addLotVertexOnSegment = (0, import_react9.useCallback)((start, end) => {
+    const a = lotDots.find((d) => d.name === start);
+    const b = lotDots.find((d) => d.name === end);
+    if (!a || !b) return;
+    const name = createNextLotVertexName(lotDots);
+    const newDot = {
+      name,
+      position: {
+        x: roundSplatThousandths((a.position.x + b.position.x) / 2),
+        y: roundSplatThousandths((a.position.y + b.position.y) / 2),
+        z: roundSplatThousandths((a.position.z + b.position.z) / 2)
+      }
+    };
+    setLotDots((dots) => [...dots, newDot]);
+    setLotLines((lines) => lines.flatMap((line) => line.start === start && line.end === end ? [{ start, end: name }, { start: name, end }] : [line]));
+    setSelectedLotPointName(name);
+    detachKmlTransformForManualEdit();
+  }, [detachKmlTransformForManualEdit, lotDots]);
+  const mergeLotVertices = (0, import_react9.useCallback)((fromName, toName) => {
+    if (!fromName || !toName || fromName === toName || lotDots.length <= 3) return;
+    const from = lotDots.find((d) => d.name === fromName);
+    const to = lotDots.find((d) => d.name === toName);
+    if (!from || !to) return;
+    setLotDots((dots) => dots.filter((d) => d.name !== fromName));
+    setLotLines((lines) => {
+      const seen = new Set();
+      const next = [];
+      for (const line of lines) {
+        const start = line.start === fromName ? toName : line.start;
+        const end = line.end === fromName ? toName : line.end;
+        if (start === end) continue;
+        const key = `${start}:${end}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        next.push({ start, end });
+      }
+      return next;
+    });
+    setSelectedLotPointName(toName);
+    detachKmlTransformForManualEdit();
+  }, [detachKmlTransformForManualEdit, lotDots]);
+  (0, import_react9.useEffect)(() => {
+    if (!kmlBoundary) return;
+    const built = buildLotFromKmlBoundary(kmlBoundary, kmlTransform);
+    setLotDots(built.dots);
+    setLotLines(built.lines);
+    setSelectedLotPointName((name) => built.dots.some((d) => d.name === name) ? name : built.dots[0]?.name ?? "");
+  }, [kmlBoundary, kmlTransform]);
+  const copyLotDotsJson = (0, import_react9.useCallback)(async () => {
+    const payload = {
+      borderDots: lotDots,
+      borderLines: lotLines,
+      style: lotLineStyle,
+      kmlTransform: kmlBoundary ? kmlTransform : null,
+      source: kmlBoundary ? { type: "kml", fileName: kmlBoundary.fileName, coordinateMode: "relative_0_0" } : { type: "default" }
+    };
+    const text = JSON.stringify(payload, null, 2);
+    try {
+      await copyTextToClipboard(text);
+      setLotCopyFeedback(`Copied ${lotDots.length} vertices`);
+    } catch (error2) {
+      console.error("Lot line JSON copy failed", error2);
+      setLotCopyFeedback("Copy failed");
+    }
+    window.setTimeout(() => setLotCopyFeedback(null), 2e3);
+  }, [lotDots, lotLines, lotLineStyle, kmlBoundary, kmlTransform]);
+  const copyTapDotsJson = (0, import_react9.useCallback)(async () => {
+    const payload = {
+      tapDots: tapDots.map((dot) => ({
+        caption: dot.caption,
+        icon: dot.icon,
+        position: dot.position,
+        scale: dot.scale,
+        minDistance: dot.minDistance ?? null,
+        maxVisibleDistance: tapDotMaxVisibleDistance(dot),
+        photos: Array.isArray(dot.photos) ? dot.photos : []
+      })),
+      settings: {
+        maxVisibleDistance: normalizeTapDotMaxVisibleDistance(tapDots[0]?.maxVisibleDistance),
+        source: { type: "brass_lantern_static_photos" }
+      }
+    };
+    const text = JSON.stringify(payload, null, 2);
+    try {
+      await copyTextToClipboard(text);
+      setTapDotCopyFeedback(`Copied ${tapDots.length} tap dots`);
+    } catch (error2) {
+      console.error("Tap dot JSON copy failed", error2);
+      setTapDotCopyFeedback("Copy failed");
+    }
+    window.setTimeout(() => setTapDotCopyFeedback(null), 2e3);
+  }, [tapDots]);
   (0, import_react9.useEffect)(() => {
     cameraBoundsRef.current = { yMin: cameraYMin, maxR: cameraMaxRadius };
   }, [cameraYMin, cameraMaxRadius]);
@@ -14639,7 +15602,6 @@ function SogsMigratedViewer({
     orbitFocusRef.current = { x: t.x, y: t.y, z: t.z };
   }, [activeHoleView]);
   const [pickFeedbackScreen, setPickFeedbackScreen] = (0, import_react9.useState)(null);
-  const [developerToolsEnabled] = (0, import_react9.useState)(() => getSogsDeveloperToolsEnabled());
   const [mobileBootFallbackEnabled] = (0, import_react9.useState)(shouldUseMobileBootFallback);
   const lastRequestedUrlRef = (0, import_react9.useRef)(DEFAULT_SOGS_BUNDLE_URL);
   const fallbackAttemptedRef = (0, import_react9.useRef)(false);
@@ -14723,7 +15685,7 @@ function SogsMigratedViewer({
       params.set("bootMode", "mobile-fallback");
     }
     if (!developerToolsEnabled) {
-      params.set("noui", "");
+      params.set("noui", "1");
     }
     return `${viewerBase}?${params.toString()}`;
   })();
@@ -14763,6 +15725,21 @@ function SogsMigratedViewer({
     }, MOBILE_BOOT_TIMEOUT_MS);
     return () => clearTimeout(id);
   }, [bootMode, mobileBootFallbackEnabled, requestMobileBootFallback, viewerState, iframeKey]);
+  const stopScriptedViewerMotion = (0, import_react9.useCallback)((source) => {
+    if (!pathPlayingRef.current && !autoRotateRef.current) {
+      return false;
+    }
+    pathStateRef.current.playing = false;
+    pathPlayingRef.current = false;
+    setPathPlaying(false);
+    setAutoRotate(false);
+    try {
+      source?.postMessage({ type: "sogs:cameraMode", mode: "free" }, "*");
+    } catch {
+    }
+    lastScriptedRef.current = false;
+    return true;
+  }, []);
   (0, import_react9.useEffect)(() => {
     const onMessage = (event) => {
       if (event.data?.type === "supersplat:firstFrame" && event.source === iframeRef.current?.contentWindow) {
@@ -14832,8 +15809,12 @@ function SogsMigratedViewer({
       if (event.data?.type === "supersplat:bootError" && event.source === iframeRef.current?.contentWindow) {
         requestMobileBootFallback(event.data.stage || "boot-error");
       }
+      if (event.data?.type === "sogs:keyDown" && event.source === iframeRef.current?.contentWindow) {
+        handleLotLineKeyboardKey(event.data.key);
+      }
       if (event.data?.type === "sogs:pickFocus" && event.source === iframeRef.current?.contentWindow) {
         const d = event.data;
+        stopScriptedViewerMotion(event.source);
         if (Array.isArray(d.world) && d.world.length >= 3) {
           orbitFocusRef.current = {
             x: d.world[0],
@@ -14862,18 +15843,7 @@ function SogsMigratedViewer({
         }
       }
       if (event.data?.type === "sogs:userInteraction" && event.source === iframeRef.current?.contentWindow) {
-        if (!pathPlayingRef.current && !autoRotateRef.current) {
-          return;
-        }
-        pathStateRef.current.playing = false;
-        pathPlayingRef.current = false;
-        setPathPlaying(false);
-        setAutoRotate(false);
-        try {
-          event.source.postMessage({ type: "sogs:cameraMode", mode: "free" }, "*");
-        } catch {
-        }
-        lastScriptedRef.current = false;
+        stopScriptedViewerMotion(event.source);
       }
       if (event.data?.type === "sogs:cameraPose" && event.source === iframeRef.current?.contentWindow) {
         if (pathPlayingRef.current || autoRotateRef.current) {
@@ -14926,11 +15896,21 @@ function SogsMigratedViewer({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [requestMobileBootFallback]);
+  }, [handleLotLineKeyboardKey, requestMobileBootFallback, stopScriptedViewerMotion]);
   (0, import_react9.useEffect)(() => {
     if (viewerState !== "ready") return;
     postToWindow(iframeRef.current?.contentWindow, { type: "sogs:worldGuides", enabled: showWorldAxes });
   }, [showWorldAxes, viewerState]);
+  (0, import_react9.useEffect)(() => {
+    if (viewerState !== "ready") return;
+    postToWindow(iframeRef.current?.contentWindow, {
+      style: lotLineStyle,
+      type: "sogs:lotLines",
+      enabled: showLotLines,
+      dots: lotDots,
+      lines: lotLines
+    });
+  }, [showLotLines, lotDots, lotLines, lotLineStyle, viewerState]);
   (0, import_react9.useEffect)(() => {
     if (viewerState !== "ready") return;
     const yMin = roundSplatThousandths(cameraYMin);
@@ -15127,7 +16107,6 @@ function SogsMigratedViewer({
     },
     [bumpPath]
   );
-  const toggleDisabled = viewerState !== "ready";
   const splatWheelStateRef = (0, import_react9.useRef)(null);
   splatWheelStateRef.current = {
     toggleDisabled,
@@ -15185,8 +16164,12 @@ function SogsMigratedViewer({
         TapDotsOverlay,
         {
           enabled: viewerState === "ready" && showTapDots,
-          tapDots: CANYON_VISTA_TAP_DOTS,
-          poseRef,
+          tapDots,
+          editable: developerToolsEnabled && tapDotEditorOpen && showTapDots,
+          selectedCaption: selectedTapDotCaption,
+          onPointMove: updateTapDotPosition,
+          onPointSelect: setSelectedTapDotCaption,
+          iframeRef,
           containerRef,
           onOpenPhotos: (d) => {
             setDetailsOpen(false);
@@ -15198,7 +16181,15 @@ function SogsMigratedViewer({
         LotLinesOverlay,
         {
           enabled: viewerState === "ready" && showLotLines,
-          poseRef,
+          borderDots: lotDots,
+          borderLines: lotLines,
+          editable: lotLineEditorOpen,
+          selectedPointName: selectedLotPointName,
+          onPointMove: updateLotDotPosition,
+          onPointSelect: setSelectedLotPointName,
+          onPointMerge: mergeLotVertices,
+          onSegmentAdd: addLotVertexOnSegment,
+          iframeRef,
           containerRef
         }
       ),
@@ -15271,11 +16262,20 @@ function SogsMigratedViewer({
         "button",
         {
           type: "button",
-          className: `lot-editor-toggle animation-editor-toggle-icon-only ${showLotLines ? "active" : ""}`,
-          "aria-pressed": showLotLines,
-          "aria-label": "Toggle lot lines",
+          className: `lot-editor-toggle animation-editor-toggle-icon-only ${lotLineEditorOpen ? "active" : ""}`,
+          "aria-pressed": lotLineEditorOpen,
+          "aria-expanded": lotLineEditorOpen,
+          "aria-controls": "lotLineEditorPanel",
+          "aria-label": "Toggle lot line editor",
           disabled: toggleDisabled,
-          onClick: () => setShowLotLines((v) => !v),
+          onClick: () => {
+            setShowLotLines(true);
+            setLotLineEditorOpen((v) => {
+              const next = !v;
+              setLotLineEditorCollapsed(false);
+              return next;
+            });
+          },
           children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, children: [
             /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("path", { d: "M3 17.5V21h3.5L17.2 10.3l-3.5-3.5L3 17.5z" }),
             /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("path", { d: "M12.4 7.6l3.5 3.5" }),
@@ -15287,11 +16287,16 @@ function SogsMigratedViewer({
         "button",
         {
           type: "button",
-          className: `lot-editor-toggle animation-editor-toggle-icon-only ${showTapDots ? "active" : ""}`,
-          "aria-pressed": showTapDots,
-          "aria-label": "Toggle tap labels",
+          className: `lot-editor-toggle animation-editor-toggle-icon-only ${tapDotEditorOpen ? "active" : ""}`,
+          "aria-pressed": tapDotEditorOpen,
+          "aria-expanded": tapDotEditorOpen,
+          "aria-controls": "tapDotEditorPanel",
+          "aria-label": "Toggle tap dot editor",
           disabled: toggleDisabled,
-          onClick: () => setShowTapDots((v) => !v),
+          onClick: () => {
+            setShowTapDots(true);
+            setTapDotEditorOpen((v) => !v);
+          },
           children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, children: [
             /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("path", { d: "M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" }),
             /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("circle", { cx: "12", cy: "13", r: "3.5" })
@@ -15437,6 +16442,277 @@ function SogsMigratedViewer({
         onPlayTour,
         onStopTour,
         pathPlaying
+      }
+    ) : null,
+    developerToolsEnabled ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+      "div",
+      {
+        id: "tapDotEditorPanel",
+        className: `lot-editor-panel animation-editor-panel tap-dot-editor-panel ${tapDotEditorOpen ? "active" : ""}`,
+        "aria-live": "polite",
+        "aria-hidden": !tapDotEditorOpen,
+        "data-testid": "tap-dot-editor-panel",
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "animation-editor-header", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "lot-editor-title", children: "Tap dots" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "animation-editor-close", "aria-label": "Close tap dot editor", onClick: () => setTapDotEditorOpen(false), children: "\xD7" })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "lot-editor-status animation-editor-status-compact", children: toggleDisabled ? "Loading\u2026" : "Select a tap dot, drag it in the viewer, rename it, or adjust its vertical height." }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "tap-dot-max-visible-distance", children: "Max visibility distance" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              "input",
+              {
+                id: "tap-dot-max-visible-distance",
+                "data-testid": "tap-dot-max-visible-distance",
+                type: "number",
+                min: "0.05",
+                max: "50",
+                step: "0.01",
+                disabled: toggleDisabled,
+                value: normalizeTapDotMaxVisibleDistance(tapDots[0]?.maxVisibleDistance),
+                onChange: (e) => updateAllTapDotMaxVisibleDistance(e.target.value)
+              }
+            )
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "tap-dot-picker", children: "Tap dot" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              "select",
+              {
+                id: "tap-dot-picker",
+                "data-testid": "tap-dot-picker",
+                value: selectedTapDot?.caption ?? "",
+                disabled: toggleDisabled,
+                onChange: (e) => setSelectedTapDotCaption(e.target.value),
+                children: tapDots.map((d, i) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: d.caption, children: d.caption || `Tap dot ${i + 1}` }, `${d.caption}-${i}`))
+              }
+            )
+          ] }),
+          selectedTapDot ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-grid tap-dot-editor-grid", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "tap-dot-title", children: "Title" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                "input",
+                {
+                  id: "tap-dot-title",
+                  "data-testid": "tap-dot-title",
+                  type: "text",
+                  disabled: toggleDisabled,
+                  value: selectedTapDot.caption,
+                  onChange: (e) => updateTapDotCaption(selectedTapDot.caption, e.target.value)
+                }
+              )
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "tap-dot-y", children: "Y height" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                "input",
+                {
+                  id: "tap-dot-y",
+                  "data-testid": "tap-dot-y",
+                  type: "number",
+                  step: "0.001",
+                  disabled: toggleDisabled,
+                  value: selectedTapDot.position.y,
+                  onChange: (e) => {
+                    const v = parseFloat(e.target.value);
+                    if (Number.isFinite(v)) updateTapDotPosition(selectedTapDot.caption, { ...selectedTapDot.position, y: v });
+                  }
+                }
+              )
+            ] })
+          ] }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "lot-editor-actions", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "lot-editor-action-btn", disabled: toggleDisabled, onClick: copyTapDotsJson, children: "Copy JSON" }) }),
+          tapDotCopyFeedback ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "animation-path-copy-feedback", "data-testid": "tap-dot-copy-feedback", children: tapDotCopyFeedback }) : null
+        ]
+      }
+    ) : null,
+    developerToolsEnabled ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+      "div",
+      {
+        id: "lotLineEditorPanel",
+        className: `lot-editor-panel animation-editor-panel lot-line-editor-panel ${lotLineEditorOpen ? "active" : ""} ${lotLineEditorCollapsed ? "lot-line-editor-panel--collapsed" : ""}`,
+        "aria-live": "polite",
+        "aria-hidden": !lotLineEditorOpen,
+        "data-testid": "lot-line-editor-panel",
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "animation-editor-header", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "lot-editor-title", children: "Lot lines" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "animation-editor-header-actions", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "animation-editor-close animation-editor-collapse", "aria-label": lotLineEditorCollapsed ? "Expand lot line editor" : "Collapse lot line editor", "aria-expanded": !lotLineEditorCollapsed, onClick: () => setLotLineEditorCollapsed((v) => !v), children: lotLineEditorCollapsed ? "+" : "\u2212" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "animation-editor-close", "aria-label": "Close lot line editor", onClick: () => {
+                setLotLineEditorOpen(false);
+                setLotLineEditorCollapsed(false);
+              }, children: "\xD7" })
+            ] })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "lot-editor-status animation-editor-status-compact", children: toggleDisabled ? "Loading\u2026" : "Drag the white handles in the viewer or edit the selected vertex values." }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-kml", children: "KML" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              "input",
+              {
+                id: "lot-line-kml",
+                "data-testid": "lot-line-kml",
+                type: "file",
+                accept: ".kml,application/vnd.google-earth.kml+xml,application/xml,text/xml",
+                disabled: toggleDisabled,
+                onChange: importLotLinesKml
+              }
+            ),
+            kmlStatus ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "lot-editor-status animation-editor-status-compact", children: kmlStatus }) : null
+          ] }),
+          kmlBoundary ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-grid lot-line-editor-grid", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-kml-scale", children: "Scale" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { id: "lot-line-kml-scale", "data-testid": "lot-line-kml-scale", type: "number", step: "0.0001", disabled: toggleDisabled, value: kmlTransform.scale, onChange: (e) => {
+                const v = parseFloat(e.target.value);
+                if (Number.isFinite(v)) updateKmlTransform({ scale: v });
+              } })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-kml-x", children: "Center X" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { id: "lot-line-kml-x", "data-testid": "lot-line-kml-x", type: "number", step: "0.001", disabled: toggleDisabled, value: kmlTransform.x, onChange: (e) => {
+                const v = parseFloat(e.target.value);
+                if (Number.isFinite(v)) updateKmlTransform({ x: v });
+              } })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-kml-z", children: "Center Z" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { id: "lot-line-kml-z", "data-testid": "lot-line-kml-z", type: "number", step: "0.001", disabled: toggleDisabled, value: kmlTransform.z, onChange: (e) => {
+                const v = parseFloat(e.target.value);
+                if (Number.isFinite(v)) updateKmlTransform({ z: v });
+              } })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-kml-y", children: "Center Y" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { id: "lot-line-kml-y", "data-testid": "lot-line-kml-y", type: "number", step: "0.001", disabled: toggleDisabled, value: kmlTransform.y, onChange: (e) => {
+                const v = parseFloat(e.target.value);
+                if (Number.isFinite(v)) updateKmlTransform({ y: v });
+              } })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-kml-rotation", children: "Rotation" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { id: "lot-line-kml-rotation", "data-testid": "lot-line-kml-rotation", type: "number", step: "0.1", disabled: toggleDisabled, value: kmlTransform.rotation, onChange: (e) => {
+                const v = parseFloat(e.target.value);
+                if (Number.isFinite(v)) updateKmlTransform({ rotation: v });
+              } })
+            ] })
+          ] }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-point-picker", children: "Vertex" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              "select",
+              {
+                id: "lot-line-point-picker",
+                "data-testid": "lot-line-point-picker",
+                value: selectedLotDot?.name ?? "",
+                disabled: toggleDisabled,
+                onChange: (e) => setSelectedLotPointName(e.target.value),
+                children: lotDots.map((d) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: d.name, children: d.name }, d.name))
+              }
+            )
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-grid lot-line-style-grid", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-width", children: "Width" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { id: "lot-line-width", "data-testid": "lot-line-width", type: "number", min: "0.001", max: "0.08", step: "0.001", disabled: toggleDisabled, value: lotLineStyle.width, onChange: (e) => {
+                setLotLineStyle((style) => ({ ...style, width: normalizeLotLineDimension(e.target.value, style.width) }));
+              } })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-height", children: "Height" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { id: "lot-line-height", "data-testid": "lot-line-height", type: "number", min: "0.001", max: "0.08", step: "0.001", disabled: toggleDisabled, value: lotLineStyle.height, onChange: (e) => {
+                setLotLineStyle((style) => ({ ...style, height: normalizeLotLineDimension(e.target.value, style.height) }));
+              } })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-opacity", children: `Opacity ${Math.round(lotLineStyle.opacity * 100)}%` }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { id: "lot-line-opacity", "data-testid": "lot-line-opacity", type: "range", min: "0.1", max: "1", step: "0.01", disabled: toggleDisabled, value: lotLineStyle.opacity, onChange: (e) => {
+                setLotLineStyle((style) => ({ ...style, opacity: normalizeLotLineOpacity(e.target.value, style.opacity) }));
+              } })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field lot-editor-field-color", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-color-hex", children: "Hex" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-line-color-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { id: "lot-line-color-hex", "data-testid": "lot-line-color-hex", type: "text", inputMode: "text", spellCheck: false, disabled: toggleDisabled, value: lotLineColorText, onChange: (e) => {
+                  setLotLineColorText(e.target.value);
+                  const color = normalizeLotLineHex(e.target.value);
+                  if (color) setLotLineStyle((style) => ({ ...style, color }));
+                } }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("input", { "aria-label": "Lot line color", className: "lot-line-color-swatch", type: "color", disabled: toggleDisabled, value: lotLineStyle.color, onChange: (e) => {
+                  const color = normalizeLotLineHex(e.target.value);
+                  if (color) {
+                    setLotLineColorText(color);
+                    setLotLineStyle((style) => ({ ...style, color }));
+                  }
+                } })
+              ] })
+            ] })
+          ] }),
+          selectedLotDot ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-grid lot-line-editor-grid", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-x", children: "X" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                "input",
+                {
+                  id: "lot-line-x",
+                  "data-testid": "lot-line-x",
+                  type: "number",
+                  step: "0.001",
+                  disabled: toggleDisabled,
+                  value: selectedLotDot.position.x,
+                  onChange: (e) => {
+                    const v = parseFloat(e.target.value);
+                    if (Number.isFinite(v)) updateLotDotPosition(selectedLotDot.name, { ...selectedLotDot.position, x: v });
+                  }
+                }
+              )
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-y", children: "Y" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                "input",
+                {
+                  id: "lot-line-y",
+                  "data-testid": "lot-line-y",
+                  type: "number",
+                  step: "0.001",
+                  disabled: toggleDisabled,
+                  value: selectedLotDot.position.y,
+                  onChange: (e) => {
+                    const v = parseFloat(e.target.value);
+                    if (Number.isFinite(v)) updateLotDotPosition(selectedLotDot.name, { ...selectedLotDot.position, y: v });
+                  }
+                }
+              )
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-field", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("label", { htmlFor: "lot-line-z", children: "Z" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                "input",
+                {
+                  id: "lot-line-z",
+                  "data-testid": "lot-line-z",
+                  type: "number",
+                  step: "0.001",
+                  disabled: toggleDisabled,
+                  value: selectedLotDot.position.z,
+                  onChange: (e) => {
+                    const v = parseFloat(e.target.value);
+                    if (Number.isFinite(v)) updateLotDotPosition(selectedLotDot.name, { ...selectedLotDot.position, z: v });
+                  }
+                }
+              )
+            ] })
+          ] }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "lot-editor-actions", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "lot-editor-action-btn", disabled: toggleDisabled, onClick: copyLotDotsJson, children: "Copy JSON" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "lot-editor-action-btn lot-editor-action-btn-secondary", disabled: toggleDisabled, onClick: resetLotDots, children: "Reset" })
+          ] }),
+          lotCopyFeedback ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "animation-path-copy-feedback", "data-testid": "lot-line-copy-feedback", children: lotCopyFeedback }) : null
+        ]
       }
     ) : null,
     developerToolsEnabled ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
